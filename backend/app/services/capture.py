@@ -360,14 +360,15 @@ def synthesize_flow(
     tot_fwd = max(int(flow.get("tot_fwd_pkts", 0)), 1)
     tot_bwd = max(int(flow.get("tot_bwd_pkts", 0)), 0)
     totlen_fwd = int(flow.get("totlen_fwd_pkts", 0))
-    duration = float(flow.get("flow_duration", 1.0)) or 1.0
+    duration = float(flow.get("flow_duration", 0.0))
 
     flow["tot_fwd_pkts"] = tot_fwd
     flow["tot_bwd_pkts"] = tot_bwd
     flow["totlen_fwd_pkts"] = totlen_fwd
     flow["totlen_bwd_pkts"] = int(float(flow.get("bwd_pkt_len_mean", 0)) * tot_bwd)
-    flow["flow_pkts_s"] = round((tot_fwd + tot_bwd) / (duration / 1_000_000), 2)
-    flow["fwd_pkts_s"] = round(tot_fwd / (duration / 1_000_000), 2)
+    seconds = duration / 1_000_000 if duration > 0 else 0
+    flow["flow_pkts_s"] = round((tot_fwd + tot_bwd) / seconds, 2) if seconds > 0 else 0.0
+    flow["fwd_pkts_s"] = round(tot_fwd / seconds, 2) if seconds > 0 else 0.0
     flow["pkt_len_max"] = int(
         max(float(flow.get("fwd_pkt_len_max", 0)), float(flow.get("bwd_pkt_len_max", 0)))
     )
@@ -464,9 +465,12 @@ class TsharkCapture(BaseCapture):
             "-i", settings.CAPTURE_INTERFACE,
             "-l",                      # sortie non tamponnee
             "-n",                      # pas de resolution DNS
+            "-B", "100",               # buffer de 100 Mo (evite les pertes)
             "-T", "fields",
             "-E", "separator=\t",
         ]
+        if settings.CAPTURE_FILTER:
+            command += ["-f", settings.CAPTURE_FILTER]
         for field_name in TSHARK_FIELDS:
             command += ["-e", field_name]
 
@@ -513,7 +517,11 @@ class TsharkCapture(BaseCapture):
             except (ValueError, TypeError):
                 return default
 
-        src_ip, dst_ip = parts[2], parts[3]
+        # tshark peut renvoyer plusieurs IPs separees par des virgules
+        # quand un paquet contient des en-tetes imbriques (ICMP, tunnel…).
+        # On prend la premiere pour eviter des cles invalides.
+        src_ip = parts[2].split(",")[0].strip()
+        dst_ip = parts[3].split(",")[0].strip()
         if not src_ip or not dst_ip:
             return
 
@@ -543,7 +551,11 @@ class TsharkCapture(BaseCapture):
     def collect_flows(self) -> list[dict[str, Any]]:
         """Agrege les paquets bruts du cycle en flux bidirectionnels."""
         raw, self._raw = self._raw, []
-        return _aggregate_flows(raw)
+        t0 = time.time()
+        flows = _aggregate_flows(raw)
+        logger.info("collect_flows: %d paquets -> %d flows en %.2fs",
+                    len(raw), len(flows), time.time() - t0)
+        return flows
 
 
 def _aggregate_flows(packets: list[_RawPacket]) -> list[dict[str, Any]]:
@@ -581,7 +593,7 @@ def _aggregate_flows(packets: list[_RawPacket]) -> list[dict[str, Any]]:
         fwd = [p for p, is_fwd in members if is_fwd]
         bwd = [p for p, is_fwd in members if not is_fwd]
         all_ts = [p.ts for p, _ in members]
-        duration = max((max(all_ts) - min(all_ts)) * 1_000_000, 1.0)  # microsecondes
+        duration = (max(all_ts) - min(all_ts)) * 1_000_000  # microsecondes (peut être 0)
 
         fwd_lengths = [float(p.length) for p in fwd]
         bwd_lengths = [float(p.length) for p in bwd]
@@ -605,6 +617,12 @@ def _aggregate_flows(packets: list[_RawPacket]) -> list[dict[str, Any]]:
             """Compte les paquets du flux portant un drapeau TCP donne."""
             return sum(1 for p, _ in group if p.tcp_flags & mask)
 
+        # Protection division par zéro (flow d'un seul paquet)
+        byts_s = round(total_bytes / seconds, 2) if seconds > 0 else 0.0
+        pkts_s = round(len(members) / seconds, 2) if seconds > 0 else 0.0
+        fwd_s = round(len(fwd) / seconds, 2) if seconds > 0 else 0.0
+        bwd_s = round(len(bwd) / seconds, 2) if seconds > 0 else 0.0
+
         flows.append(
             {
                 "src_ip": src_ip,
@@ -614,10 +632,10 @@ def _aggregate_flows(packets: list[_RawPacket]) -> list[dict[str, Any]]:
                 "protocol": proto,
                 "timestamp": datetime.now(UTC),
                 "flow_duration": duration,
-                "flow_byts_s": round(total_bytes / seconds, 2),
-                "flow_pkts_s": round(len(members) / seconds, 2),
-                "fwd_pkts_s": round(len(fwd) / seconds, 2),
-                "bwd_pkts_s": round(len(bwd) / seconds, 2),
+                "flow_byts_s": byts_s,
+                "flow_pkts_s": pkts_s,
+                "fwd_pkts_s": fwd_s,
+                "bwd_pkts_s": bwd_s,
                 "tot_fwd_pkts": len(fwd),
                 "tot_bwd_pkts": len(bwd),
                 "totlen_fwd_pkts": int(sum(fwd_lengths)),
@@ -666,10 +684,14 @@ def _aggregate_flows(packets: list[_RawPacket]) -> list[dict[str, Any]]:
                 "down_up_ratio": round(len(bwd) / len(fwd), 2) if fwd else 0.0,
                 "init_fwd_win_byts": fwd[0].win if fwd else 0,
                 "init_bwd_win_byts": bwd[0].win if bwd else 0,
-                "active_mean": round(flow_iat_mean, 2),
-                "active_std": round(flow_iat_std, 2),
-                "active_max": round(flow_iat_max, 2),
-                "active_min": round(flow_iat_min, 2),
+                "active_mean": round(duration, 2) if len(members) == 1 else round(flow_iat_mean, 2),
+                "active_std": 0.0 if len(members) == 1 else round(flow_iat_std, 2),
+                "active_max": round(duration, 2) if len(members) == 1 else round(flow_iat_max, 2),
+                "active_min": round(duration, 2) if len(members) == 1 else round(flow_iat_min, 2),
+                "idle_mean": 0.0,
+                "idle_std": 0.0,
+                "idle_max": 0.0,
+                "idle_min": 0.0,
                 "subflow_fwd_pkts": len(fwd),
                 "subflow_bwd_pkts": len(bwd),
                 "subflow_fwd_byts": int(sum(fwd_lengths)),

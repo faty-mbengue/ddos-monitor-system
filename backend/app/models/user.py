@@ -11,10 +11,10 @@ from app.core.database import Base
 
 class UserRole(StrEnum):
     ADMIN = "admin"
-    ANALYST = "analyst"
-    VIEWER = "viewer"
-
-
+    ANALYST_1 = "analyst_1"      # Analyste Niveau 1
+    ANALYST_2 = "analyst_2"      # Analyste Niveau 2
+    ANALYST_3 = "analyst_3"      # Analyste Niveau 3
+    VIEWER = "viewer"            # Lecture seule
 class User(Base):
     __tablename__ = "users"
 

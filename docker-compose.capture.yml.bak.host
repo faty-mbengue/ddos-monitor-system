@@ -1,0 +1,12 @@
+services:
+  backend:
+    network_mode: host
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+    environment:
+      CAPTURE_BACKEND: tshark
+      CAPTURE_INTERFACE: ens33
+      DATABASE_URL: postgresql+psycopg://ddos:ddos@127.0.0.1:5432/ddos_monitor
+    extra_hosts:
+      - "db:172.17.0.1"

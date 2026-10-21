@@ -1,0 +1,12 @@
+[0;1;32m●[0m nfdump.service - netflow capture daemon
+     Loaded: loaded (/lib/systemd/system/nfdump.service; enabled; vendor preset: enabled)
+     Active: [0;1;32mactive (exited)[0m since Thu 2026-09-24 04:44:17 PDT; 14min ago
+       Docs: man:nfcapd(1)
+             man:softflowd(8)
+   Main PID: 70543 (code=exited, status=0/SUCCESS)
+      Tasks: 0 (limit: 9370)
+     Memory: 0B
+     CGroup: /system.slice/nfdump.service
+
+Sep 24 04:44:17 ubuntu systemd[1]: Starting netflow capture daemon...
+Sep 24 04:44:17 ubuntu systemd[1]: Finished netflow capture daemon.

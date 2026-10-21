@@ -47,6 +47,7 @@ class Settings(BaseSettings):
     #               depuis tools/capture_agent.py (seule option sur macOS)
     CAPTURE_BACKEND: str = "simulator"
     CAPTURE_INTERFACE: str = "eth0"
+    CAPTURE_FILTER: str = ""
     CAPTURE_ENABLED: bool = True
     ANALYSIS_INTERVAL_SECONDS: int = 15
     LIVE_PACKET_RETENTION: int = 2000

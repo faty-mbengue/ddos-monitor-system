@@ -24,7 +24,9 @@ from app.core.config import settings
 from app.core.database import SessionLocal
 from app.ml.features import raw_vector_from_flow
 from app.models import Attack, BlockedIP, Flow, Packet, Prediction, Statistic
+from app.models.incident_ticket import IncidentTicket, TicketStatus
 from app.services.alerts import send_attack_alert
+from app.services.ticket_service import create_ticket_from_attack
 from app.services.broadcast import CHANNEL_ALERTS, CHANNEL_PACKETS, CHANNEL_STATS, broadcaster
 from app.services.capture import current_backend, get_capture, reset_capture
 from app.services.firewall import firewall
@@ -226,6 +228,7 @@ class AnalysisPipeline:
 
         with SessionLocal() as db:
             new_attacks: list[Attack] = []
+            nouvelles_attaques: list[Attack] = []
 
             if raw_flows and predictor.is_ready:
                 # Chaque enregistrement porte sa provenance : les analyses
@@ -254,10 +257,57 @@ class AnalysisPipeline:
                 db.add_all(predictions)
                 db.flush()
 
-                new_attacks = self._group_attacks(db, flows, predictions, runtime.flow_threshold)
+                new_attacks, nouvelles_attaques = self._group_attacks(
+                    db, flows, predictions, runtime.flow_threshold
+                )
 
             self._write_statistics(db, pps, bps)
             db.commit()
+
+            # Fermer les attaques trop anciennes (plus de 2 min sans nouveau flux)
+            closed = self._close_old_attacks(db, older_than_minutes=2)
+            if closed:
+                db.commit()
+                logger.info("%d attaque(s) fermee(s) (inactive)", closed)
+
+
+            # Creation automatique d'un ticket pour chaque NOUVELLE attaque
+            for attack in nouvelles_attaques:
+                try:
+                    # ── ANTI-DOUBLON ─────────────────────────────────
+                    # Ne pas creer un 2e ticket si un ticket ouvert existe
+                    # deja pour la meme IP source.
+                    existing = (
+                        db.query(IncidentTicket)
+                        .filter(
+                            IncidentTicket.title.like(f"%{attack.source_ip}%"),
+                            IncidentTicket.status.in_([
+                                TicketStatus.NEW,
+                                TicketStatus.TRIAGE,
+                                TicketStatus.INVESTIGATING,
+                            ]),
+                        )
+                        .first()
+                    )
+
+                    if existing:
+                        logger.info(
+                            "Ticket #%d deja ouvert pour %s — pas de doublon (attaque #%d)",
+                            existing.id, attack.source_ip, attack.id,
+                        )
+                        existing.updated_at = datetime.now(UTC)
+                        continue
+
+                    # ── CREATION ─────────────────────────────────────
+                    ticket = create_ticket_from_attack(db, attack)
+                    logger.info(
+                        "Ticket #%d cree auto pour attaque #%d (%s depuis %s)",
+                        ticket.id, attack.id, attack.attack_type, attack.source_ip,
+                    )
+                except Exception as exc:  # noqa: BLE001
+                    logger.warning(
+                        "Echec creation ticket pour attaque #%d : %s", attack.id, exc
+                    )
 
             alerts = [
                 {
@@ -332,7 +382,7 @@ class AnalysisPipeline:
         flows: list[Flow],
         predictions: list[Prediction],
         flow_threshold: int,
-    ) -> list[Attack]:
+    ) -> tuple[list[Attack], list[Attack]]:
         """Regroupe les flux malveillants par (type, source, cible) en une alerte.
 
         La criticite se mesure au volume subi par la **cible**, pas a la
@@ -350,6 +400,7 @@ class AnalysisPipeline:
                 charge_par_cible[flow.dst_ip] += 1
 
         created: list[Attack] = []
+        nouvelles: list[Attack] = []
         recent = datetime.now(UTC) - timedelta(minutes=FENETRE_CORRELATION_MINUTES)
         for (attack_type, source_ip, destination_ip), members in groups.items():
             if len(members) < flow_threshold:
@@ -412,12 +463,45 @@ class AnalysisPipeline:
             )
             db.add(attack)
             created.append(attack)
+            nouvelles.append(attack)
 
             if get_runtime_settings().auto_block and attack.severity in ("HIGH", "CRITICAL"):
                 self._auto_block(db, source_ip, attack_type)
 
         db.flush()
-        return created
+        return created, nouvelles
+
+    def _close_old_attacks(self, db: Session, older_than_minutes: int = 10) -> int:
+        """Marque comme INACTIVE les attaques ACTIVE sans nouveaux flux depuis N minutes."""
+        cutoff = datetime.now(UTC) - timedelta(minutes=older_than_minutes)
+        
+        # Recuperer les attaques a fermer
+        to_close = db.query(Attack).filter(
+            Attack.status == "ACTIVE", 
+            Attack.timestamp < cutoff
+        ).all()
+        
+        count = 0
+        for attack in to_close:
+            attack.status = "INACTIVE"
+            attack_id = attack.id
+            count += 1
+            
+            # Envoyer l'evenement WebSocket
+            try:
+                asyncio.create_task(
+                    broadcaster.publish(
+                        CHANNEL_ALERTS,
+                        {"type": "attack_closed", "data": {"id": attack_id}}
+                    )
+                )
+            except Exception:
+                pass
+        
+        if count:
+            db.commit()
+        return count
+
 
     def _auto_block(self, db: Session, ip_address: str, attack_type: str) -> None:
         """Inscrit l'IP source dans la liste de blocage et pose la regle de pare-feu.

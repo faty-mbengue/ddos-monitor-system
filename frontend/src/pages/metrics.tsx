@@ -57,7 +57,7 @@ export default function MetricsPage() {
     return (
       <>
         <PageHeader
-          title="Metriques"
+          title="Performance IA"
           subtitle="Performances du modele et statistiques par classe"
           icon={BarChart2}
         />
@@ -87,7 +87,7 @@ export default function MetricsPage() {
   return (
     <div className="min-w-0">
       <PageHeader
-        title="Metriques"
+        title="Performance IA"
         subtitle="Performances du modele, statistiques par classe et taux de detection"
         icon={BarChart2}
       />

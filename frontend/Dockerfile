@@ -4,8 +4,9 @@ FROM node:22-alpine AS build
 WORKDIR /app
 
 COPY package.json package-lock.json* ./
-RUN npm ci 2>/dev/null || npm install
-
+#RUN npm ci 2>/dev/null || npm install
+COPY node_modules ./node_modules
+#RUN npm install
 COPY . .
 
 # En production, nginx relaie /api et /ws : les URLs restent relatives.

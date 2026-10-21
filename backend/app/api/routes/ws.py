@@ -1,9 +1,10 @@
 """Canaux WebSocket temps reel.
 
-Trois canaux :
+Quatre canaux :
   /ws/packets  — flux des paquets captures (page Flux Live)
   /ws/stats    — fin de chaque cycle d'analyse (rafraichissement du tableau de bord)
   /ws/alerts   — nouvelles attaques detectees (banniere d'alerte)
+  /ws/tickets  — evenements de tickets (creation, qualification, resolution)
 
 Le jeton JWT est passe en query string (`?token=...`), les WebSockets du
 navigateur ne permettant pas d'en-tete Authorization.
@@ -14,7 +15,13 @@ import logging
 from fastapi import APIRouter, Query, WebSocket, WebSocketDisconnect, status
 
 from app.core.security import decode_access_token
-from app.services.broadcast import CHANNEL_ALERTS, CHANNEL_PACKETS, CHANNEL_STATS, broadcaster
+from app.services.broadcast import (
+    CHANNEL_ALERTS,
+    CHANNEL_PACKETS,
+    CHANNEL_STATS,
+    CHANNEL_TICKETS,
+    broadcaster,
+)
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/ws", tags=["Temps reel"])
@@ -30,7 +37,6 @@ async def _serve(channel: str, websocket: WebSocket, token: str | None) -> None:
     try:
         await websocket.send_json({"type": "connected", "channel": channel})
         while True:
-            # Maintient la connexion ouverte ; sert aussi de ping cote client.
             await websocket.receive_text()
     except WebSocketDisconnect:
         pass
@@ -56,3 +62,9 @@ async def ws_stats(websocket: WebSocket, token: str | None = Query(default=None)
 async def ws_alerts(websocket: WebSocket, token: str | None = Query(default=None)) -> None:
     """Canal des nouvelles attaques detectees."""
     await _serve(CHANNEL_ALERTS, websocket, token)
+
+
+@router.websocket("/tickets")
+async def ws_tickets(websocket: WebSocket, token: str | None = Query(default=None)) -> None:
+    """Canal des événements de tickets (création, qualification, résolution)."""
+    await _serve(CHANNEL_TICKETS, websocket, token)

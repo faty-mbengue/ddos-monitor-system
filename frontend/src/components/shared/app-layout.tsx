@@ -38,6 +38,16 @@ export function AppLayout() {
   useWebSocket<AlertEvent>({
     channel: 'alerts',
     onMessage: (message) => {
+      // Fermer la banniere si l'attaque est terminee
+      if (message.type === 'attack_closed') {
+        setBanner((current) =>
+          current?.id === (message.data as any).id ? null : current
+        );
+        queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+        queryClient.invalidateQueries({ queryKey: ['attacks'] });
+        queryClient.invalidateQueries({ queryKey: ['live-stats'] });
+        return;
+      }
       if (message.type !== 'attack') return;
       setBanner(message.data);
       toast.error(`Attaque ${message.data.attack_type} detectee`, {
@@ -48,6 +58,13 @@ export function AppLayout() {
       queryClient.invalidateQueries({ queryKey: ['live-stats'] });
     },
   });
+
+  // Fermer automatiquement la banniere apres 60s
+  useEffect(() => {
+    if (!banner) return;
+    const timer = setTimeout(() => setBanner(null), 60_000);
+    return () => clearTimeout(timer);
+  }, [banner]);
 
   return (
     <div className="min-h-screen flex bg-background">
@@ -123,7 +140,7 @@ export function AppLayout() {
 
         <footer className="border-t px-4 py-3">
           <p className="text-center text-[11px] text-muted-foreground">
-            DDoS Monitor · detection Random Forest sur CICDDoS2019 · 12 classes de trafic
+            DDoS Monitor · detection XGBoost sur CICDDoS2019 · 12 classes de trafic
           </p>
         </footer>
       </div>

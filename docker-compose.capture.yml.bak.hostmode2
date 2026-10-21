@@ -1,0 +1,18 @@
+services:
+  backend:
+    privileged: true
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+    networks:
+      - ddos-net
+    environment:
+      CAPTURE_BACKEND: tshark
+      CAPTURE_INTERFACE: eth0
+      CAPTURE_FILTER: "not net 172.18.0.0/16"
+      DATABASE_URL: postgresql+psycopg://ddos:ddos@db:5432/ddos_monitor
+
+networks:
+  ddos-net:
+    external: true
+    name: ddos-monitor_ddos-net

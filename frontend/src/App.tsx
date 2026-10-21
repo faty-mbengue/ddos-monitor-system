@@ -10,10 +10,14 @@ import AdminPage from '@/pages/admin';
 import AnalyzePage from '@/pages/analyze';
 import DashboardPage from '@/pages/dashboard';
 import HistoryPage from '@/pages/history';
+import IncidentsPage from '@/pages/Incidents';
+import ReportsPage from '@/pages/reports';
 import LivePage from '@/pages/live';
 import LoginPage from '@/pages/login';
 import MetricsPage from '@/pages/metrics';
 import PredictionsPage from '@/pages/predictions';
+import InvestigationsPage from '@/pages/investigations';
+import HuntingPage from '@/pages/hunting';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -51,7 +55,9 @@ function App() {
         <AuthProvider>
           <BrowserRouter>
             <Routes>
-              <Route path="/login" element={<LoginPage />} />
+              <Route path="/investigations" element={<InvestigationsPage />} />
+        <Route path="/hunting" element={<HuntingPage />} />
+        <Route path="/login" element={<LoginPage />} />
 
               <Route
                 element={
@@ -66,7 +72,9 @@ function App() {
                 <Route path="/predictions" element={<PredictionsPage />} />
                 <Route path="/metrics" element={<MetricsPage />} />
                 <Route path="/analyze" element={<AnalyzePage />} />
-                <Route
+                <Route path="/incidents" element={<IncidentsPage />} />
+                <Route path="/reports" element={<ReportsPage />} />
+<Route
                   path="/admin"
                   element={
                     <RequireAuth adminOnly>

@@ -1,0 +1,144 @@
+"""Routes pour les metriques et features du modele."""
+
+from fastapi import APIRouter, Depends
+from sqlalchemy.orm import Session
+
+from app.core.database import get_db
+from app.core.security import require_any_analyst
+from app.models.user import User
+from app.services.ml import predictor
+
+router = APIRouter(prefix="/model", tags=["model"])
+
+
+@router.get("/feature-importance")
+def get_feature_importance(
+    top_n: int = 10,
+    _: User = Depends(require_any_analyst),
+) -> dict:
+    """Importance globale du modele XGBoost (entrainement)."""
+    importances = predictor.get_feature_importance()
+    sorted_features = sorted(
+        importances.items(), key=lambda x: x[1], reverse=True
+    )[:top_n]
+    return {
+        "model": "XGBClassifier",
+        "n_features": len(importances),
+        "method": "global",
+        "top_features": [
+            {"name": name, "importance": float(round(float(score), 4))}
+            for name, score in sorted_features
+        ],
+    }
+
+
+@router.get("/feature-importance/attack/{attack_id}")
+def get_attack_feature_importance(
+    attack_id: int,
+    top_n: int = 8,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_any_analyst),
+) -> dict:
+    """Importance locale : importance_globale x valeurs_reelles_des_flux.
+
+    Sans SHAP : on multiplie l'importance globale par la valeur moyenne
+    observee de chaque feature dans les flux de l'attaque. Resultat :
+    different d'une attaque a l'autre.
+    """
+    from datetime import timedelta
+
+    from app.ml.features import FLOW_FIELD_BY_FEATURE
+    from app.models.attack import Attack
+    from app.models.flow import Flow
+
+    attack = db.query(Attack).filter(Attack.id == attack_id).first()
+    if not attack:
+        return {
+            "attack_id": attack_id,
+            "method": "none",
+            "features": [],
+            "message": f"Attaque #{attack_id} non trouvee",
+        }
+
+    # Flux associes : source IP + plage horaire autour de l'attaque
+    ts = attack.timestamp
+    flows = (
+        db.query(Flow)
+        .filter(Flow.timestamp >= ts - timedelta(minutes=2))
+        .filter(Flow.timestamp <= ts + timedelta(minutes=2))
+        .filter(Flow.src_ip == attack.source_ip)
+        .limit(200)
+        .all()
+    )
+    if not flows:
+        flows = (
+            db.query(Flow)
+            .filter(Flow.timestamp >= ts - timedelta(minutes=2))
+            .filter(Flow.timestamp <= ts + timedelta(minutes=2))
+            .limit(200)
+            .all()
+        )
+
+    global_imp = predictor.get_feature_importance()
+    if not global_imp:
+        return {
+            "attack_id": attack_id,
+            "method": "none",
+            "features": [],
+            "message": "Importance globale indisponible",
+        }
+
+    # Pas de flux → importance globale
+    if not flows:
+        sorted_features = sorted(
+            global_imp.items(), key=lambda x: x[1], reverse=True
+        )[:top_n]
+        return {
+            "attack_id": attack_id,
+            "attack_type": attack.attack_type,
+            "method": "global",
+            "n_features": len(global_imp),
+            "features": [
+                {"name": n, "importance": float(round(float(s), 4))}
+                for n, s in sorted_features
+            ],
+        }
+
+    # ── Importance LOCALE ─────────────────────────────────────────
+    raw_values: dict[str, float] = {}
+
+    for feat_name, global_score in global_imp.items():
+        column = FLOW_FIELD_BY_FEATURE.get(feat_name)
+        if not column or not hasattr(flows[0], column):
+            # Feature non mappee : on garde la valeur globale comme approximation
+            raw_values[feat_name] = float(global_score)
+            continue
+
+        try:
+            vals = [abs(float(getattr(f, column) or 0)) for f in flows]
+            raw_values[feat_name] = sum(vals) / max(len(vals), 1)
+        except Exception:  # noqa: BLE001
+            raw_values[feat_name] = 0.0
+
+    max_val = max(raw_values.values()) if raw_values else 1.0
+    local_scores = {
+        name: float(global_imp.get(name, 0.0))
+        * (val / max_val if max_val > 0 else 0.0)
+        for name, val in raw_values.items()
+    }
+
+    sorted_features = sorted(
+        local_scores.items(), key=lambda x: x[1], reverse=True
+    )[:top_n]
+
+    return {
+        "attack_id": attack_id,
+        "attack_type": attack.attack_type,
+        "method": "local",
+        "n_flows_analyzed": len(flows),
+        "n_features": len(local_scores),
+        "features": [
+            {"name": name, "importance": float(round(float(score), 4))}
+            for name, score in sorted_features
+        ],
+    }

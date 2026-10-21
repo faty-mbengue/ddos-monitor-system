@@ -18,7 +18,7 @@ export const CLASS_NAMES = [
 export type ClassName = (typeof CLASS_NAMES)[number];
 export type Severity = 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
 export type AttackStatus = 'ACTIVE' | 'MITIGATED';
-export type UserRole = 'admin' | 'analyst' | 'viewer';
+export type UserRole = 'admin' | 'analyst_1' | 'analyst_2' | 'analyst_3' | 'analyst' | 'viewer';
 
 // ── Authentification ─────────────────────────────────────────────────────────
 
@@ -51,6 +51,9 @@ export interface Packet {
   protocol: string;
   length: number;
   info: string;
+  is_attack?: boolean;
+  attack_type?: string;
+  confidence?: number;
 }
 
 export interface FlowSummary {
@@ -119,7 +122,8 @@ export interface Overview {
   distinct_attack_types: number;
   top_source_ip: string | null;
   last_attack_at: string | null;
-  system_status: 'NORMAL' | 'ATTACK';
+  system_status: 'NORMAL' | 'ATTACK' | 'INCIDENT_OPEN';
+  tickets_open?: number;
   updated_at: string;
 }
 
@@ -139,9 +143,13 @@ export interface LiveStats {
   packets_per_second: number;
   bytes_per_second: number;
   active_attacks: number;
-  system_status: 'NORMAL' | 'ATTACK';
+  system_status: 'NORMAL' | 'ATTACK' | 'INCIDENT_OPEN';
+  tickets_open?: number;
   last_attack: Attack | null;
   timestamp: string;
+  bytes_uploaded: number;
+  bytes_downloaded: number;
+  ratio_up_down: number;
 }
 
 // ── Modele ───────────────────────────────────────────────────────────────────

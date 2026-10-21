@@ -56,4 +56,6 @@ def require_roles(*roles: str):
 
 
 AdminUser = Annotated[User, Depends(require_roles(UserRole.ADMIN))]
-AnalystUser = Annotated[User, Depends(require_roles(UserRole.ADMIN, UserRole.ANALYST))]
+AnalystUser = Annotated[User, Depends(require_roles(
+    UserRole.ADMIN, UserRole.ANALYST_1, UserRole.ANALYST_2, UserRole.ANALYST_3
+))]

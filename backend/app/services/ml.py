@@ -369,6 +369,18 @@ class DDoSPredictor:
         """Classe un flux unique. Raccourci sur `predict_batch`."""
         return self.predict_batch([vector], already_scaled)[0]
 
+    def get_feature_importance(self) -> dict[str, float]:
+        """Retourne l'importance globale de chaque feature (XGBoost)."""
+        if not hasattr(self, "_model") or self._model is None:
+            return {}
+        importances = getattr(self._model, "feature_importances_", None)
+        if importances is None:
+            return {}
+        names = getattr(self, "_features", [])
+        return dict(
+            zip(names, (float(v) for v in importances), strict=False)
+        )
+
 
 predictor = DDoSPredictor()
 

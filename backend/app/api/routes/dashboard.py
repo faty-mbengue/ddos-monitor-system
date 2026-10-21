@@ -1,3 +1,4 @@
+
 """Tableau de bord : indicateurs agreges, series temporelles, etat du systeme."""
 
 from datetime import UTC, datetime, timedelta
@@ -189,9 +190,47 @@ def live_stats(
         db.scalar(par_source(select(func.count(Attack.id)).where(Attack.status == "ACTIVE"), Attack))
         or 0
     )
+    # Tickets non clotures : NEW, TRIAGE, INVESTIGATING, RESOLVED
+    # (un incident reste ouvert tant que le N3 n'a pas clique "Cloturer")
+    from app.models.incident_ticket import IncidentTicket, TicketStatus
+    open_statuses = [
+        TicketStatus.NEW,
+        TicketStatus.TRIAGE,
+        TicketStatus.INVESTIGATING,
+        TicketStatus.RESOLVED,
+    ]
+    tickets_open = (
+        db.scalar(
+            select(func.count(IncidentTicket.id)).where(IncidentTicket.status.in_(open_statuses))
+        )
+        or 0
+    )
     last_attack = db.scalar(
         par_source(select(Attack), Attack).order_by(Attack.timestamp.desc()).limit(1)
     )
+    # Calcul du ratio Upload/Download sur les 5 dernières minutes
+    from datetime import timedelta
+    recent = datetime.now(UTC) - timedelta(minutes=5)
+
+    # Bytes upload (source = notre IP, sortant) vs download (dest = notre IP, entrant)
+    # On regarde les paquets recents
+    from app.models.packet import Packet
+    recent_packets = db.execute(
+        select(Packet).where(Packet.timestamp >= recent).limit(1000)
+    ).scalars().all()
+
+    #bytes_uploaded = sum(p.length or 0 for p in recent_packets if p.source and p.source.startswith("192.168."))
+    #bytes_downloaded = sum(p.length or 0 for p in recent_packets if p.destination and p.destination.startswith("192.168."))
+    bytes_uploaded = sum(
+        p.length or 0 for p in recent_packets
+        if p.src_ip and p.src_ip.startswith("192.168.")
+    )
+    bytes_downloaded = sum(
+        p.length or 0 for p in recent_packets
+        if p.dst_ip and p.dst_ip.startswith("192.168.")
+    )
+    ratio_up_down = (bytes_uploaded / bytes_downloaded) if bytes_downloaded > 0 else 0.0
+
 
     return {
         "total_flows": last_stat.total_flows if last_stat else 0,
@@ -200,9 +239,17 @@ def live_stats(
         "packets_per_second": last_stat.packets_per_second if last_stat else 0.0,
         "bytes_per_second": last_stat.bytes_per_second if last_stat else 0.0,
         "active_attacks": active_attacks,
-        "system_status": "ATTACK" if active_attacks > 0 else "NORMAL",
+        "tickets_open": tickets_open,
+        "system_status": (
+            "ATTACK" if active_attacks > 0
+            else "INCIDENT_OPEN" if tickets_open > 0
+            else "NORMAL"
+        ),
         "last_attack": AttackRead.model_validate(last_attack).model_dump() if last_attack else None,
         "timestamp": datetime.now(UTC).isoformat(),
+        "bytes_uploaded": bytes_uploaded,
+        "bytes_downloaded": bytes_downloaded,
+        "ratio_up_down": round(ratio_up_down, 2),
     }
 
 
@@ -221,3 +268,81 @@ def stats_history(
 def system_status(_: CurrentUser) -> dict:
     """Etat du pipeline, de la capture, du modele et du pare-feu."""
     return pipeline.status()
+
+
+@router.get("/stats-by-role", summary="Statistiques adaptees au role")
+def stats_by_role(db: DbSession, _: CurrentUser) -> dict:
+    """Statistiques filtrees selon le role de l'utilisateur connecte."""
+    from datetime import timedelta
+    from app.models.incident_ticket import IncidentTicket, TicketStatus
+    from app.models.user import User
+
+    recent = datetime.now(UTC) - timedelta(hours=24)
+
+    tickets_new = (
+        db.scalar(select(func.count(IncidentTicket.id)).where(IncidentTicket.status == TicketStatus.NEW))
+        or 0
+    )
+    tickets_investigating = (
+        db.scalar(select(func.count(IncidentTicket.id)).where(IncidentTicket.status == TicketStatus.INVESTIGATING))
+        or 0
+    )
+    tickets_resolved_24h = (
+        db.scalar(
+            select(func.count(IncidentTicket.id)).where(
+                IncidentTicket.status == TicketStatus.RESOLVED,
+                IncidentTicket.resolved_at >= recent,
+            )
+        )
+        or 0
+    )
+    active_users = (
+        db.scalar(select(func.count(User.id)).where(User.is_active == True))  # noqa: E712
+        or 0
+    )
+
+    return {
+        "tickets_new": tickets_new,
+        "tickets_investigating": tickets_investigating,
+        "tickets_resolved_24h": tickets_resolved_24h,
+        "active_users": active_users,
+    }
+
+
+@router.get("/stats-by-role", summary="Statistiques adaptees au role")
+def stats_by_role(db: DbSession, _: CurrentUser) -> dict:
+    """Statistiques filtrees selon le role de l'utilisateur connecte."""
+    from datetime import timedelta
+    from app.models.incident_ticket import IncidentTicket, TicketStatus
+    from app.models.user import User
+
+    recent = datetime.now(UTC) - timedelta(hours=24)
+
+    tickets_new = (
+        db.scalar(select(func.count(IncidentTicket.id)).where(IncidentTicket.status == TicketStatus.NEW))
+        or 0
+    )
+    tickets_investigating = (
+        db.scalar(select(func.count(IncidentTicket.id)).where(IncidentTicket.status == TicketStatus.INVESTIGATING))
+        or 0
+    )
+    tickets_resolved_24h = (
+        db.scalar(
+            select(func.count(IncidentTicket.id)).where(
+                IncidentTicket.status == TicketStatus.RESOLVED,
+                IncidentTicket.resolved_at >= recent,
+            )
+        )
+        or 0
+    )
+    active_users = (
+        db.scalar(select(func.count(User.id)).where(User.is_active == True))  # noqa: E712
+        or 0
+    )
+
+    return {
+        "tickets_new": tickets_new,
+        "tickets_investigating": tickets_investigating,
+        "tickets_resolved_24h": tickets_resolved_24h,
+        "active_users": active_users,
+    }

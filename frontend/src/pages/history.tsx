@@ -141,7 +141,7 @@ export default function HistoryPage() {
   return (
     <div className="min-w-0">
       <PageHeader
-        title="Historique"
+        title="Alertes"
         subtitle="Journal chronologique de toutes les alertes"
         icon={HistoryIcon}
         actions={

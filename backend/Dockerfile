@@ -19,6 +19,7 @@ ENV PYTHONUNBUFFERED=1 \
 # Le paquet Debian pose une question debconf sur l'autorisation de capture par
 # les non-root : on y repond a l'avance pour que la construction reste
 # entierement automatique.
+# entierement automatique.
 RUN echo "wireshark-common wireshark-common/install-setuid boolean false" | debconf-set-selections \
     && apt-get update \
     && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
@@ -27,8 +28,12 @@ RUN echo "wireshark-common wireshark-common/install-setuid boolean false" | debc
         tcpdump \
         libcap2-bin \
         iptables \
+        libpango-1.0-0 \
+        libpangoft2-1.0-0 \
+        libgdk-pixbuf-2.0-0 \
+        libffi-dev \
+        shared-mime-info \
     && rm -rf /var/lib/apt/lists/*
-
 # Le conteneur tourne sans privileges (voir USER plus bas), or capturer exige
 # CAP_NET_RAW. On accorde donc les capabilities au seul binaire qui en a besoin
 # — dumpcap, le collecteur appele par tshark — plutot que de passer root.
@@ -51,7 +56,13 @@ WORKDIR /app
 COPY pyproject.toml uv.lock* ./
 RUN uv sync --frozen --no-install-project --no-dev 2>/dev/null \
     || uv sync --no-install-project --no-dev
-
+# Force l'installation de jinja2 et weasyprint (deps du rapport PDF)
+#RUN uv pip install --python /opt/venv/bin/python jinja2 weasyprint
+# Force l'installation de jinja2 et weasyprint (deps du rapport PDF)
+# Force l'installation de jinja2, weasyprint et xgboost
+RUN UV_HTTP_TIMEOUT=600 uv pip install --python /opt/venv/bin/python \
+    --index-url https://mirrors.aliyun.com/pypi/simple/ \
+    jinja2 weasyprint xgboost
 COPY app ./app
 
 # Le modele de demonstration est genere a la construction : le conteneur demarre

@@ -1,37 +1,65 @@
-# Secrets et configuration locale
+# ═══════════════════════════════════════════════════════════
+# Secrets — NE JAMAIS pousser
+# ═══════════════════════════════════════════════════════════
 .env
-.env.local
+.env.*
 !.env.example
 
-# Python / uv
-.venv/
+# ═══════════════════════════════════════════════════════════
+# Binaires lourds — utilisent Git LFS ou externes
+# ═══════════════════════════════════════════════════════════
+*.joblib
+*.pkl
+*.h5
+*.pcap
+*.pcapng
+*.cap
+backend/app/ml/artifacts/*.joblib
+backend/app/ml/artifacts/*.pkl
+
+# ═══════════════════════════════════════════════════════════
+# Sauvegardes et fichiers temporaires
+# ═══════════════════════════════════════════════════════════
+*.bak
+*.bak.*
+*.bak2
+*.bak3
+*.backup
+*.save
+*~
+*.swp
+*.tmp
+*.log
+
+# ═══════════════════════════════════════════════════════════
+# Dossiers de travail
+# ═══════════════════════════════════════════════════════════
+ddos_tester_work/
+captures/
+output_csv/
+attack_logs_*/
+predictions/
+
+# ═══════════════════════════════════════════════════════════
+# Python
+# ═══════════════════════════════════════════════════════════
 __pycache__/
 *.py[cod]
+.venv/
+venv/
 .pytest_cache/
 .ruff_cache/
 
-# Artefacts du modele (deposes manuellement, souvent volumineux)
-backend/app/ml/artifacts/*.joblib
-backend/app/ml/artifacts/*.pkl
-backend/app/ml/artifacts/metadata.json
-
-# Node / Vite
+# ═══════════════════════════════════════════════════════════
+# Node / React
+# ═══════════════════════════════════════════════════════════
 node_modules/
-dist/
-dist-ssr/
-*.local
+frontend/node_modules/
+frontend/dist/
+frontend/build/
 
-# Captures reseau
-*.pcap
-*.pcapng
-
-# Systeme et editeurs
+# ═══════════════════════════════════════════════════════════
+# OS
+# ═══════════════════════════════════════════════════════════
 .DS_Store
-*.log
-.vscode/*
-!.vscode/extensions.json
-.idea/
-Description_systeme.docx
-Rapport_Memoire_Fatou Mbengue.docx
-WhatsApp Image 2026-08-14 at 07.52.50.jpeg
-docs/
+Thumbs.db

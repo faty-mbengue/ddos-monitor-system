@@ -9,6 +9,7 @@ import {
   ShieldCheck,
   Target,
   TrendingUp,
+  Users,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import {
@@ -63,7 +64,7 @@ import {
 } from '@/lib/viz';
 import { fetchDashboard } from '@/service/monitoring.service';
 import { useState } from 'react';
-
+import { useAuth } from '@/hooks/use-auth';
 const RANGES = [
   { value: '1', label: 'Derniere heure' },
   { value: '6', label: '6 dernieres heures' },
@@ -97,6 +98,7 @@ function ChartCard({
  * evolution temporelle, confiance par classe). */
 export default function DashboardPage() {
   const { theme } = useTheme();
+  const { user } = useAuth();  
   const palette = vizPalette(theme);
   const [hours, setHours] = useState('24');
   // Provenance des donnees : evite d'additionner trafic simule et trafic reel.
@@ -106,6 +108,13 @@ export default function DashboardPage() {
     queryKey: ['dashboard', hours, source],
     queryFn: () =>
       fetchDashboard(Number(hours), source === TOUTES_SOURCES ? undefined : source),
+    refetchInterval: 20000,
+  });
+  const roleStats = useQuery({
+    queryKey: ['dashboard-role-stats'],
+    queryFn: () => fetch('/api/dashboard/stats-by-role', {
+      headers: { 'Authorization': `Bearer ${localStorage.getItem('ddos-monitor-token')}` },
+    }).then(r => r.json()),
     refetchInterval: 20000,
   });
 
@@ -165,6 +174,46 @@ export default function DashboardPage() {
     .filter((row) => row.count > 0)
     .map((row) => ({ classe: row.name, Confiance: Number(row.avg_confidence.toFixed(1)) }));
 
+  const renderRoleKpi = () => {
+    if (!roleStats.data) return null;
+    const stats = roleStats.data;
+
+    if (user?.role === 'analyst_1') {
+      return (
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
+          <KpiCard label="Alertes a qualifier" value={stats.tickets_new} icon={ShieldAlert} tone="danger" />
+          <KpiCard label="Resolues (24h)" value={stats.tickets_resolved_24h} icon={ShieldCheck} tone="success" />
+          <KpiCard label="Taux d'attaque" value={`${overview.attack_ratio}%`} icon={Target} />
+          <KpiCard label="Flux analyses" value={overview.total_flows} icon={Activity} />
+        </div>
+      );
+    }
+
+    if (user?.role === 'analyst_2') {
+      return (
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
+          <KpiCard label="Investigations en cours" value={stats.tickets_investigating} icon={ShieldAlert} tone="danger" />
+          <KpiCard label="Resolues (24h)" value={stats.tickets_resolved_24h} icon={ShieldCheck} tone="success" />
+          <KpiCard label="Attaques critiques" value={overview.total_attacks} icon={Target} tone="danger" />
+          <KpiCard label="Confiance moyenne" value={`${overview.attack_ratio}%`} icon={Gauge} />
+        </div>
+      );
+    }
+
+    if (user?.role === 'admin') {
+      return (
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
+          <KpiCard label="Utilisateurs actifs" value={stats.active_users} icon={Users} />
+          <KpiCard label="Tickets a qualifier" value={stats.tickets_new} icon={ShieldAlert} tone="danger" />
+          <KpiCard label="Investigations" value={stats.tickets_investigating} icon={Gauge} tone="danger" />
+          <KpiCard label="Resolues (24h)" value={stats.tickets_resolved_24h} icon={ShieldCheck} tone="success" />
+        </div>
+      );
+    }
+
+    return null;
+  };
+
   return (
     <div className="min-w-0">
       <PageHeader
@@ -190,6 +239,7 @@ export default function DashboardPage() {
         }
       />
 
+      {renderRoleKpi()}
       <div className="p-4 md:p-6 space-y-6 max-w-[1600px]">
         {/* Indicateurs cles de performance */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">

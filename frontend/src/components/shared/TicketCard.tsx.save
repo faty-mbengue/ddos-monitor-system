@@ -1,0 +1,117 @@
+import type { Ticket } from '@/service/tickets.service';
+
+const severityClasses: Record<string, string> = {
+  low: 'bg-blue-100 text-blue-800 border-blue-200',
+  medium: 'bg-yellow-100 text-yellow-800 border-yellow-200',
+  high: 'bg-orange-100 text-orange-800 border-orange-200',
+  critical: 'bg-red-100 text-red-800 border-red-200',
+};
+
+const statusLabels: Record<string, string> = {
+  new: '🆕 Nouveau',
+  triage: '🔍 Triage',
+  investigating: '🔬 Investigation',
+  resolved: '✅ Résolu',
+  false_positive: '❌ Faux positif',
+};
+
+interface Props {
+  ticket: Ticket;
+  role?: string;
+  onQualify?: (id: number, isAttack: boolean) => void;
+  onCharacterize?: (id: number, attackType: string) => void;
+  onResolve?: (id: number) => void;
+}
+
+export function TicketCard({ ticket, role, onQualify, onCharacterize, onResolve }: Props) {
+  return (
+    <div className="border rounded-lg p-4 shadow-sm bg-card space-y-2">
+      <div className="flex justify-between items-start gap-3">
+        <h3 className="font-semibold text-base">{ticket.title}</h3>
+        <span
+          className={`px-2 py-0.5 rounded text-xs border ${
+            severityClasses[ticket.severity] || 'bg-gray-100 text-gray-800'
+          }`}
+        >
+          {ticket.severity}
+        </span>
+      </div>
+
+      {ticket.description && (
+        <p className="text-sm text-muted-foreground">{ticket.description}</p>
+      )}
+
+      <div className="flex flex-wrap gap-3 text-xs text-muted-foreground">
+        <span>{statusLabels[ticket.status] || ticket.status}</span>
+        {ticket.attack_type && <span>• Type : {ticket.attack_type}</span>}
+        <span>• #{ticket.id}</span>
+        <span>• {new Date(ticket.created_at).toLocaleString('fr-FR')}</span>
+      </div>
+
+      <div className="flex gap-2 pt-2">
+        {role === 'analyst_1' && ticket.status === 'new' && onQualify && (
+          <>
+            <button
+              onClick={() => onQualify(ticket.id, true)}
+              className="px-3 py-1 bg-red-600 hover:bg-red-700 text-white rounded text-sm"
+            >
+              Attaque confirmée
+            </button>
+            <button
+              onClick={() => onQualify(ticket.id, false)}
+              className="px-3 py-1 bg-gray-200 hover:bg-gray-300 rounded text-sm"
+            >
+              Faux positif
+            </button>
+          </>
+        )}
+
+        {role === 'analyst_2' && ticket.status === 'investigating' && onCharacterize && (
+          <button
+            onClick={() => {
+              const t = window.prompt("Type d'attaque (SYN, UDP, DNS, LDAP...)");
+              if (t) onCharacterize(ticket.id, t);
+            }}
+            className="px-3 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded text-sm"
+          >
+            Caractériser
+          </button>
+        )}
+{role === 'analyst_2' && ticket.status === 'investigating' && (
+  <button
+    onClick={async () => {
+      if (!window.confirm(`Envoyer le rapport du ticket #${ticket.id} par email ?`)) return;
+      try {
+        const token = localStorage.getItem('ddos-monitor-token');
+        const res = await fetch(`/api/tickets/${ticket.id}/send-report`, {
+          method: 'POST',
+          headers: { 'Authorization': `Bearer ${token}` },
+        });
+        const data = await res.json();
+        if (data.sent) {
+          alert(`✅ ${data.detail}`);
+        } else {
+          alert(`❌ ${data.detail || 'Erreur'}`);
+        }
+      } catch (err) {
+        alert(`❌ Erreur : ${err}`);
+      }
+    }}
+    className="px-3 py-1 bg-purple-600 hover:bg-purple-700 text-white rounded text-sm"
+  >
+    📧 Envoyer rapport
+  </button>
+)}
+
+        {role === 'admin' && ticket.status === 'investigating' && onResolve && (
+          <button
+            onClick={() => onResolve(ticket.id)}
+            className="px-3 py-1 bg-green-600 hover:bg-green-700 text-white rounded text-sm"
+          >
+            Résoudre
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,10 @@
+[0;1;32m●[0m ddos-db-tunnel.service - DDoS DB Tunnel (Python)
+     Loaded: loaded (/etc/systemd/system/ddos-db-tunnel.service; enabled; vendor preset: enabled)
+     Active: [0;1;32mactive (running)[0m since Tue 2026-09-29 12:56:41 PDT; 3s ago
+   Main PID: 107043 (python3)
+      Tasks: 1 (limit: 9370)
+     Memory: 3.5M
+     CGroup: /system.slice/ddos-db-tunnel.service
+             └─107043 /usr/bin/python3 /usr/local/bin/db-tunnel.py
+
+Sep 29 12:56:41 ubuntu systemd[1]: Started DDoS DB Tunnel (Python).

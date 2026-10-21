@@ -48,11 +48,38 @@ class FirewallResult:
 
 
 def is_valid_ip(address: str) -> bool:
-    """Verifie qu'une chaine est bien une adresse IPv4/IPv6 (et rien d'autre)."""
+    """Verifie qu'une chaine est bien une adresse IPv4/IPv6 et n'est pas protegee."""
     try:
-        ipaddress.ip_address(address)
+        ip = ipaddress.ip_address(address)
     except ValueError:
         return False
+
+    # ⚠️ PROTECTION : ne JAMAIS bloquer les IPs locales/Docker/internes
+    if ip.is_loopback:        # 127.0.0.1, ::1
+        return False
+    if ip.is_unspecified:     # 0.0.0.0, ::
+        return False
+    if ip.is_multicast:       # 224.0.0.0/4
+        return False
+    if ip.is_reserved:        # 240.0.0.0/4
+        return False
+    if ip.is_link_local:      # 169.254.0.0/16, fe80::/10
+        return False
+
+    # ⚠️ PROTECTION : ne jamais bloquer les IPs critiques
+    # - loopback (127.0.0.0/8)
+    # - IPs Docker (172.16.0.0/12)
+    # - IPs internes de l'hôte (172.17.0.0/16, 172.18.0.0/16)
+    if ip.version == 4:
+        # Docker : 172.16.0.0/12 (inclut 172.17.x.x et 172.18.x.x)
+        if ip in ipaddress.ip_network('172.16.0.0/12'):
+            return False
+        # Loopback : 127.0.0.0/8
+        if ip in ipaddress.ip_network('127.0.0.0/8'):
+            return False
+        # Multicast, réservé, link-local (déjà couverts par is_*)
+    # ⚠️ NE PAS bloquer 192.168.x.x ni 10.x.x.x : ce sont nos attaquants de lab
+
     return True
 
 

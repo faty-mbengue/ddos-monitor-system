@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <title>Rapport d'Alerte Sécurité</title>
+    <style>
+        @page { size: A4; margin: 15mm 12mm; background-color: #f8fafc; }
+        body { font-family: 'Helvetica Neue', Arial, sans-serif; color: #0f172a; font-size: 10pt; }
+        .header { background-color: #0f172a; color: #ffffff; padding: 20px 15px; margin: -15mm -12mm 20px -12mm; }
+        .header h1 { margin: 0; font-size: 18pt; }
+        .badge-critical { float: right; background-color: #ef4444; color: white; padding: 4px 10px; border-radius: 4px; font-weight: bold; }
+        .section-title { font-size: 12pt; font-weight: bold; color: #1e293b; border-left: 4px solid #ef4444; padding-left: 8px; margin: 20px 0 10px; }
+        .box { background: #ffffff; border: 1px solid #cbd5e1; border-radius: 6px; padding: 12px; margin-bottom: 15px; }
+        table { width: 100%; border-collapse: collapse; background: #ffffff; border-radius: 6px; }
+        th, td { padding: 8px 12px; text-align: left; border-bottom: 1px solid #e2e8f0; }
+        th { background-color: #f1f5f9; color: #475569; font-size: 8.5pt; text-transform: uppercase; }
+        .footer { margin-top: 30px; text-align: center; font-size: 8pt; color: #64748b; border-top: 1px solid #e2e8f0; padding-top: 10px; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <span class="badge-critical">{{ severity }}</span>
+        <h1>Rapport d'Alerte Sécurité</h1>
+        <div style="color: #94a3b8; font-size: 9pt; margin-top: 5px;">
+            ID : {{ alert_id }} | Date : {{ timestamp }}
+        </div>
+    </div>
+
+    <div class="section-title">Synthèse de l'Attaque</div>
+    <div class="box">
+        <p><strong>Type d'attaque :</strong> {{ attack_type }}</p>
+        <p><strong>Confiance du Modèle ML :</strong> {{ "%.2f"|format(confidence * 100) }}%</p>
+        <p><strong>IP Source (Attaquant) :</strong> <code>{{ source_ip }}</code></p>
+        <p><strong>IP Cible :</strong> <code>{{ target_ip }}</code></p>
+    </div>
+
+    <div class="section-title">Features Réseau Perturbées</div>
+    <table>
+        <thead>
+            <tr><th>Métrique</th><th>Valeur Observée</th><th>Seuil Normal</th></tr>
+        </thead>
+        <tbody>
+            {% for f in features_summary %}
+            <tr>
+                <td>{{ f.name }}</td>
+                <td><strong>{{ f.valeur }}</strong></td>
+                <td>{{ f.seuil }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+    <div class="footer">
+        Généré automatiquement par <strong>DDoSMonitor</strong>.
+    </div>
+</body>
+</html>

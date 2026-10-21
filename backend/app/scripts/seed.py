@@ -34,7 +34,7 @@ def ensure_first_admin(db: Session) -> User | None:
         username="analyst",
         email="analyst@ddos-monitor.local",
         password_hash=hash_password("analyst123"),
-        role=UserRole.ANALYST,
+        role=UserRole.ANALYST_1,
     )
     db.add_all([admin, analyst])
     db.commit()

@@ -63,3 +63,4 @@ broadcaster = Broadcaster()
 CHANNEL_PACKETS = "packets"
 CHANNEL_STATS = "stats"
 CHANNEL_ALERTS = "alerts"
+CHANNEL_TICKETS = "tickets" 

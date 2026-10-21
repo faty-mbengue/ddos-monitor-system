@@ -37,7 +37,6 @@ CLASS_PROFILES: dict[str, dict[str, tuple[float, float]]] = {
         "Fwd Packet Length Max": (0.020, 0.010),
         "Fwd Packet Length Std": (0.060, 0.030),
         "Bwd Packet Length Max": (0.022, 0.012),
-        "Bwd Packet Length Mean": (0.010, 0.006),
         "Flow Bytes/s": (0.0004, 0.0003),
         "Bwd Packets/s": (0.002, 0.002),
         "Packet Length Variance": (0.004, 0.003),
@@ -48,7 +47,6 @@ CLASS_PROFILES: dict[str, dict[str, tuple[float, float]]] = {
         "Init Bwd Win Bytes": (0.35, 0.20),
         "Fwd Header Length": (0.010, 0.006),
         "Fwd Act Data Packets": (0.003, 0.002),
-        "Fwd Seg Size Min": (0.55, 0.10),
         "Active Mean": (0.20, 0.15),
         "Active Std": (0.10, 0.08),
         "Bwd IAT Total": (0.15, 0.12),
@@ -65,7 +63,6 @@ CLASS_PROFILES: dict[str, dict[str, tuple[float, float]]] = {
         "Flow Bytes/s": (0.0090, 0.0040),
         "Fwd Header Length": (0.0004, 0.0002),
         "Fwd Act Data Packets": (0.0008, 0.0004),
-        "Fwd Seg Size Min": (0.13, 0.02),
         "Packet Length Variance": (0.0004, 0.0003),
     },
     "LDAP": {
@@ -77,7 +74,6 @@ CLASS_PROFILES: dict[str, dict[str, tuple[float, float]]] = {
         "Flow Bytes/s": (0.0300, 0.0120),
         "Fwd Header Length": (0.0003, 0.0002),
         "Fwd Act Data Packets": (0.0007, 0.0004),
-        "Fwd Seg Size Min": (0.13, 0.02),
         "Packet Length Variance": (0.0020, 0.0010),
     },
     "MSSQL": {
@@ -89,7 +85,6 @@ CLASS_PROFILES: dict[str, dict[str, tuple[float, float]]] = {
         "Flow Bytes/s": (0.0140, 0.0060),
         "Fwd Header Length": (0.0006, 0.0003),
         "Fwd Act Data Packets": (0.0012, 0.0006),
-        "Fwd Seg Size Min": (0.13, 0.02),
         "Down/Up Ratio": (0.004, 0.003),
     },
     "NTP": {
@@ -103,7 +98,6 @@ CLASS_PROFILES: dict[str, dict[str, tuple[float, float]]] = {
         "Bwd IAT Total": (0.090, 0.050),
         "Bwd IAT Mean": (0.030, 0.020),
         "Bwd Packets/s": (0.0008, 0.0005),
-        "Fwd Seg Size Min": (0.13, 0.02),
         "Active Mean": (0.060, 0.040),
     },
     "NetBIOS": {
@@ -115,7 +109,6 @@ CLASS_PROFILES: dict[str, dict[str, tuple[float, float]]] = {
         "Flow Bytes/s": (0.0180, 0.0080),
         "Fwd Header Length": (0.0003, 0.0002),
         "Fwd Act Data Packets": (0.0006, 0.0003),
-        "Fwd Seg Size Min": (0.13, 0.02),
     },
     "SNMP": {
         "Protocol": (UDP, 0.02),
@@ -126,7 +119,6 @@ CLASS_PROFILES: dict[str, dict[str, tuple[float, float]]] = {
         "Flow Bytes/s": (0.0420, 0.0180),
         "Fwd Header Length": (0.0004, 0.0002),
         "Fwd Act Data Packets": (0.0009, 0.0005),
-        "Fwd Seg Size Min": (0.13, 0.02),
         "Packet Length Variance": (0.0035, 0.0018),
     },
     "SSDP": {
@@ -138,7 +130,6 @@ CLASS_PROFILES: dict[str, dict[str, tuple[float, float]]] = {
         "Flow Bytes/s": (0.0090, 0.0045),
         "Fwd Header Length": (0.0011, 0.0006),
         "Fwd Act Data Packets": (0.0022, 0.0012),
-        "Fwd Seg Size Min": (0.13, 0.02),
         "Active Mean": (0.020, 0.015),
     },
     "TFTP": {
@@ -150,7 +141,6 @@ CLASS_PROFILES: dict[str, dict[str, tuple[float, float]]] = {
         "Flow Bytes/s": (0.00016, 0.00010),
         "Fwd Header Length": (0.00140, 0.00080),
         "Fwd Act Data Packets": (0.00170, 0.00090),
-        "Fwd Seg Size Min": (0.00, 0.01),
         "Flow IAT Min": (0.00002, 0.00002),
     },
     "UDP": {
@@ -162,7 +152,6 @@ CLASS_PROFILES: dict[str, dict[str, tuple[float, float]]] = {
         "Flow Bytes/s": (0.0600, 0.0250),
         "Fwd Header Length": (0.0002, 0.0001),
         "Fwd Act Data Packets": (0.0005, 0.0003),
-        "Fwd Seg Size Min": (0.13, 0.02),
         "Packet Length Variance": (0.0050, 0.0025),
     },
     "UDPLag": {
@@ -174,7 +163,6 @@ CLASS_PROFILES: dict[str, dict[str, tuple[float, float]]] = {
         "Fwd Packet Length Max": (0.012, 0.004),
         "Flow Bytes/s": (0.0016, 0.0009),
         "Bwd Packets/s": (0.0004, 0.0003),
-        "Fwd Seg Size Min": (0.13, 0.03),
         "Down/Up Ratio": (0.003, 0.002),
         "Active Mean": (0.030, 0.020),
     },
@@ -191,7 +179,6 @@ CLASS_PROFILES: dict[str, dict[str, tuple[float, float]]] = {
         "Init Fwd Win Bytes": (0.13, 0.06),
         "Init Bwd Win Bytes": (0.0, 0.002),
         "Fwd Header Length": (0.0006, 0.0003),
-        "Fwd Seg Size Min": (0.33, 0.02),
         "Flow Bytes/s": (0.0, 0.0002),
     },
 }
@@ -216,6 +203,9 @@ def _generate(n_per_class: int, seed: int = 42) -> tuple[np.ndarray, np.ndarray]
         profile = CLASS_PROFILES[class_name]
         block = np.abs(rng.normal(0.0, 0.0025, size=(n_per_class, N_FEATURES)))
         for feature, (mean, std) in profile.items():
+            if feature not in features_index:
+                # Feature obsolète (retirée de FEATURE_NAMES) : on ignore.
+                continue
             col = features_index[feature]
             block[:, col] = rng.normal(mean, std, size=n_per_class)
         x_parts.append(np.clip(block, 0.0, 1.0) * echelle)  # -> valeurs brutes

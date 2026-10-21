@@ -1,24 +1,16 @@
 """Definition du vecteur d'entree du modele de detection.
 
 Les noms et l'ordre des caracteristiques reprennent exactement ceux du notebook
-d'entrainement (CICDDoS2019, `train_df.drop('Label', axis=1).columns`).
+d'entrainement (CICDDoS2019, modele XGBoost).
 
 IMPORTANT — ou se fait la normalisation
 ---------------------------------------
 Le vecteur transmis au modele contient les valeurs **brutes** de CICFlowMeter
 (microsecondes, octets, compteurs de paquets…). C'est le `MinMaxScaler`
-sauvegarde a l'entrainement qui les ramene dans [0, 1], car lui seul connait les
-bornes reelles du jeu d'entrainement (par exemple `Protocol` va de 6 a 17, et
-non de 0 a 17). Normaliser en amont produirait une double mise a l'echelle et
-donc des predictions fausses.
-
-`FEATURE_MAX` ci-dessous ne sert donc qu'a deux choses :
-  - de repli lorsque aucun scaler n'accompagne le modele ;
-  - au simulateur de trafic, pour convertir un profil normalise en valeurs brutes.
+sauvegarde a l'entrainement qui les ramene dans [0, 1].
 
 Le mapping `FLOW_FIELD_BY_FEATURE` relie chaque caracteristique du modele a la
-colonne correspondante de la table `flows` (nomenclature CICFlowMeter), ce qui
-permet de construire le vecteur d'entree directement depuis un flux stocke.
+colonne correspondante de la table `flows` (nomenclature CICFlowMeter).
 """
 
 # ── Les 12 classes du dataset CICDDoS2019 (indices 0 a 11) ───────────────────
@@ -40,7 +32,9 @@ CLASS_NAMES: list[str] = [
 BENIGN_CLASS = "BENIGN"
 ATTACK_CLASSES: list[str] = [c for c in CLASS_NAMES if c != BENIGN_CLASS]
 
-# ── Caracteristiques retenues par la selection (Random Forest / SelectKBest) ──
+# ── Caracteristiques retenues par le modele XGBoost (31 features) ─────────────
+# ⚠️ IMPORTANT : cet ordre doit correspondre EXACTEMENT a celui du notebook
+# d'entrainement (X_train.columns.tolist()).
 FEATURE_NAMES: list[str] = [
     "Protocol",
     "Flow Duration",
@@ -51,8 +45,8 @@ FEATURE_NAMES: list[str] = [
     "Fwd Packet Length Std",
     "Bwd Packet Length Max",
     "Bwd Packet Length Min",
-    "Bwd Packet Length Mean",
     "Flow Bytes/s",
+    "Flow IAT Mean",
     "Flow IAT Min",
     "Bwd IAT Total",
     "Bwd IAT Mean",
@@ -70,9 +64,9 @@ FEATURE_NAMES: list[str] = [
     "Init Fwd Win Bytes",
     "Init Bwd Win Bytes",
     "Fwd Act Data Packets",
-    "Fwd Seg Size Min",
     "Active Mean",
     "Active Std",
+    "Idle Std",
 ]
 
 N_FEATURES = len(FEATURE_NAMES)
@@ -88,8 +82,8 @@ FLOW_FIELD_BY_FEATURE: dict[str, str] = {
     "Fwd Packet Length Std": "fwd_pkt_len_std",
     "Bwd Packet Length Max": "bwd_pkt_len_max",
     "Bwd Packet Length Min": "bwd_pkt_len_min",
-    "Bwd Packet Length Mean": "bwd_pkt_len_mean",
     "Flow Bytes/s": "flow_byts_s",
+    "Flow IAT Mean": "flow_iat_mean",
     "Flow IAT Min": "flow_iat_min",
     "Bwd IAT Total": "bwd_iat_tot",
     "Bwd IAT Mean": "bwd_iat_mean",
@@ -107,14 +101,13 @@ FLOW_FIELD_BY_FEATURE: dict[str, str] = {
     "Init Fwd Win Bytes": "init_fwd_win_byts",
     "Init Bwd Win Bytes": "init_bwd_win_byts",
     "Fwd Act Data Packets": "fwd_act_data_pkts",
-    "Fwd Seg Size Min": "fwd_seg_size_min",
     "Active Mean": "active_mean",
     "Active Std": "active_std",
+    "Idle Std": "idle_std",
 }
 
 # Bornes approximatives des valeurs brutes CICFlowMeter, utilisees uniquement
 # comme repli (aucun scaler fourni) et par le simulateur de trafic.
-# Le scaler du modele, lorsqu'il existe, remplace ces bornes par les vraies.
 FEATURE_MAX: dict[str, float] = {
     "Protocol": 17.0,
     "Flow Duration": 120_000_000.0,
@@ -125,8 +118,8 @@ FEATURE_MAX: dict[str, float] = {
     "Fwd Packet Length Std": 5_000.0,
     "Bwd Packet Length Max": 65_535.0,
     "Bwd Packet Length Min": 65_535.0,
-    "Bwd Packet Length Mean": 65_535.0,
     "Flow Bytes/s": 1_000_000_000.0,
+    "Flow IAT Mean": 120_000_000.0,
     "Flow IAT Min": 120_000_000.0,
     "Bwd IAT Total": 120_000_000.0,
     "Bwd IAT Mean": 120_000_000.0,
@@ -144,17 +137,14 @@ FEATURE_MAX: dict[str, float] = {
     "Init Fwd Win Bytes": 65_535.0,
     "Init Bwd Win Bytes": 65_535.0,
     "Fwd Act Data Packets": 10_000.0,
-    "Fwd Seg Size Min": 60.0,
     "Active Mean": 120_000_000.0,
     "Active Std": 120_000_000.0,
+    "Idle Std": 120_000_000.0,
 }
 
 
 def normalize_raw(feature: str, value: float) -> float:
-    """Ramene une valeur brute CICFlowMeter dans [0, 1] avec les bornes de repli.
-
-    N'est appele que si le modele charge n'a pas de scaler associe.
-    """
+    """Ramene une valeur brute CICFlowMeter dans [0, 1] avec les bornes de repli."""
     upper = FEATURE_MAX.get(feature, 1.0) or 1.0
     if value <= 0:
         return 0.0
@@ -175,11 +165,7 @@ def raw_vector_from_flow(flow: object) -> list[float]:
 
 
 def normalized_vector_from_flow(flow: object) -> list[float]:
-    """Variante normalisee avec les bornes de repli, pour inspection ou debogage.
-
-    Utilisee par l'endpoint de detail d'un flux afin de montrer a quoi ressemble
-    le vecteur une fois mis a l'echelle, sans dependre du scaler charge.
-    """
+    """Variante normalisee avec les bornes de repli, pour inspection ou debogage."""
     return [
         normalize_raw(feature, float(getattr(flow, FLOW_FIELD_BY_FEATURE[feature], 0) or 0))
         for feature in FEATURE_NAMES

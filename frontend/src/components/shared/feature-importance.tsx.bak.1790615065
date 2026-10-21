@@ -1,0 +1,66 @@
+import { useQuery } from '@tanstack/react-query';
+
+import { modelService } from '@/service/model.service';
+
+interface Props {
+  attackId: number;
+  topN?: number;
+}
+
+export function FeatureImportance({ attackId, topN = 8 }: Props) {
+  const { data, isLoading } = useQuery({
+    queryKey: ['feature-importance', attackId, topN],
+    queryFn: () => modelService.getAttackImportance(attackId, topN),
+    enabled: attackId > 0,
+  });
+
+  if (isLoading) {
+    return <div className="text-sm text-muted-foreground">Chargement des features...</div>;
+  }
+  if (!data) return null;
+
+  const features = data.features ?? data.top_features ?? [];
+  if (features.length === 0) {
+    return (
+      <p className="text-sm text-muted-foreground">
+        Aucune feature disponible pour cette attaque.
+      </p>
+    );
+  }
+
+  const max = Math.max(...features.map((x) => x.importance));
+
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center justify-between">
+        <h4 className="text-sm font-semibold">
+          Features importantes du modèle
+        </h4>
+        <span className="text-xs text-muted-foreground">
+          {data.attack_type ? `Type : ${data.attack_type}` : ''} · {features.length}/{data.n_features ?? features.length}
+        </span>
+      </div>
+      <div className="space-y-2">
+        {features.map((f) => {
+          const pct = max > 0 ? (f.importance / max) * 100 : 0;
+          return (
+            <div key={f.name} className="space-y-1">
+              <div className="flex justify-between text-xs">
+                <span className="font-mono">{f.name}</span>
+                <span className="text-muted-foreground">
+                  {(f.importance * 100).toFixed(2)}%
+                </span>
+              </div>
+              <div className="h-2 bg-muted rounded-full overflow-hidden">
+                <div
+                  className="h-full bg-primary rounded-full transition-all"
+                  style={{ width: `${pct}%` }}
+                />
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}

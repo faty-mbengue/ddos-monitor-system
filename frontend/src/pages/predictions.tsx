@@ -91,8 +91,8 @@ export default function PredictionsPage() {
   return (
     <div className="min-w-0">
       <PageHeader
-        title="Predictions"
-        subtitle="Classification detaillee des flux par le modele Random Forest"
+        title="Detections"
+        subtitle="Classification detaillee des flux par le modele XGBoost"
         icon={Brain}
         actions={
           <Button

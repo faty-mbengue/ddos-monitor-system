@@ -1,0 +1,10 @@
+services:
+  backend:
+    privileged: true
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+    environment:
+      CAPTURE_BACKEND: tshark
+      CAPTURE_INTERFACE: ens33
+      DATABASE_URL: postgresql+psycopg://ddos:ddos@172.18.0.2:5432/ddos_monitor

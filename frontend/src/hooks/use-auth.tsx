@@ -9,6 +9,8 @@ interface AuthContextValue {
   isAuthenticated: boolean;
   isAdmin: boolean;
   canWrite: boolean;
+  canInvestigate: boolean;
+  hasRole: (...roles: string[]) => boolean;
   login: (username: string, password: string) => Promise<User>;
   logout: () => void;
 }
@@ -57,7 +59,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       loading,
       isAuthenticated: Boolean(user),
       isAdmin: user?.role === 'admin',
-      canWrite: user?.role === 'admin' || user?.role === 'analyst',
+      canWrite: ['admin', 'analyst_1', 'analyst_2'].includes(String(user?.role)),
+      canInvestigate: ['admin', 'analyst_2'].includes(String(user?.role)),
+      hasRole: (...roles: string[]) => roles.includes(String(user?.role)),
       login,
       logout,
     }),
