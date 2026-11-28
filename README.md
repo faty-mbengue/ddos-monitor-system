@@ -11,7 +11,7 @@ Les attaques DDoS ciblent le pare-feu, premier rempart du réseau. Ce projet
 détecte ces attaques en analysant le trafic en temps réel et en bloquant les
 sources malveillantes.
 
-![Architecture du système DDoS Monitor](images/architecture.png)
+![Architecture du système DDoS Monitor](https://github.com/faty-mbengue/ddos-monitor-system/blob/main/images/architecture.png?raw=true)
 
 ## Installation
 
