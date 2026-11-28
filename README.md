@@ -5,9 +5,8 @@ Plateforme de surveillance et de détection des attaques DDoS en temps réel.
 Elle combine capture du trafic réseau, classification par apprentissage
 automatique (XGBoost entraîné sur CIC-DDoS2019) et historisation des alertes.
 
-```bash
 docker compose up -d --build
-```
+
 
 | Service | URL |
 |---|---|
