@@ -202,7 +202,6 @@ npm run dev
 ## Licence
 
 Ce projet est développé dans un cadre académique (mémoire de Master).
-Voir le fichier `LICENSE` pour les détails.
 
 ## Auteur
 
