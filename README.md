@@ -1,30 +1,32 @@
 ```markdown
 # DDoS Monitor
+# DDoS Monitor
 
-Plateforme de surveillance et de détection des attaques DDoS en temps réel.
-Elle combine capture du trafic réseau, classification par apprentissage
-automatique (XGBoost entraîné sur CIC-DDoS2019) et historisation des alertes.
+Plateforme de surveillance, de détection et de mitigation des attaques DDoS en temps réel.  
+Elle combine la capture du trafic réseau, la classification par apprentissage automatique (**XGBoost** entraîné sur le dataset **CIC-DDoS2019**), la supervision des alertes et le blocage d'adresses IP malveillantes sur pare-feu (**OPNsense** / `iptables`)[cite: 18, 68, 72].
+
+---
 
 ## Introduction
 
-Les attaques DDoS ciblent le pare-feu, premier rempart du réseau. Ce projet
-détecte ces attaques en analysant le trafic en temps réel et en bloquant les
-sources malveillantes.
+Les attaques par déni de service distribué (DDoS) ciblent en priorité le pare-feu, premier rempart de l'infrastructure réseau[cite: 18]. Ce projet détecte ces attaques en analysant les flux réseau en temps réel et permet de neutraliser les sources malveillantes avant l'épuisement des ressources (tables d'états, CPU, bande passante)[cite: 18, 37, 41].
 
 ![Architecture du système DDoS Monitor](https://github.com/faty-mbengue/ddos-monitor-system/blob/main/images/architecture.png?raw=true)
+
+---
 
 ## Installation
 
 ### Prérequis
+- **Docker** et **Docker Compose**
+- *(Optionnel)* `tshark` pour la capture réseau en direct sur l'hôte
 
-- Docker et Docker Compose
-- (Optionnel) `tshark` pour la capture réseau réelle
-
-### Démarrage
+### Démarrage rapide
 
 ```bash
-git clone https://github.com/faty-mbengue/ddos-monitor-system.git
+git clone [https://github.com/faty-mbengue/ddos-monitor-system.git](https://github.com/faty-mbengue/ddos-monitor-system.git)
 cd ddos-monitor-system
+cp .env.example .env
 docker compose up -d --build
 ```
 
