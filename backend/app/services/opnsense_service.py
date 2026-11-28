@@ -5,8 +5,8 @@ from requests.auth import HTTPBasicAuth
 urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 
 OPNSENSE_IP = "192.168.10.130"
-API_KEY = "ZeSnuUY6UVPXdWa02tg+68zqO4ioXKFlU0coFWlPmRebJivKf+h+m/CiYsOnBAgtVNqIwSskAzTFnMQC"
-API_SECRET = "q0K6C3Ukp+dJwXNlXB2yEoerxDTZlEBzTgbWEiKnybtVwPPculk1jzOP7tz9AsmsGeH70MIGr/FQtKNR"
+OPNSENSE_API_KEY=la_cle
+OPNSENSE_API_SECRET=le_secret
 ALIAS_NAME = "BLOCK_DDOS"
 
 def bloquer_ip_opnsense(ip_malveillante: str) -> bool:
