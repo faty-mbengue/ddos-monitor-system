@@ -9,14 +9,12 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 # CONFIGURATION (Vos clés sont intégrées)
 # ==========================================
 OPNSENSE_IP = "192.168.10.129" 
-API_KEY = "ZeSnuUY6UVPXdWa02tg+68zqO4ioXKFlU0coFWlPmRebJivKf+h+m/CiYsOnBAgtVNqIwSskAzTFnMQC"
-API_SECRET = "q0K6C3Ukp+dJwXNlXB2yEoerxDTZlEBzTgbWEiKnybtVwPPculk1jzOP7tz9AsmsGeH70MIGr/FQtKNR"
+OPNSENSE_API_KEY=la_nouvelle_cle
+OPNSENSE_API_SECRET=le_nouveau_secret
 ALIAS_NAME = "BLOCKLIST_DDOS" # Le nom de l'alias que vous avez créé dans OPNsense
 
 def bloquer_ip(ip_malveillante):
-    """
-    Ajoute l'IP à l'alias OPNsense et applique immédiatement la règle.
-    """
+
     url_add = f"https://{OPNSENSE_IP}/api/firewall/alias_util/add/{ALIAS_NAME}"
     url_reconfigure = f"https://{OPNSENSE_IP}/api/firewall/alias/reconfigure"
     
