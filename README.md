@@ -1,17 +1,15 @@
-```markdown
-# DDoS Monitor
 # DDoS Monitor
 
 Plateforme de surveillance, de détection et de mitigation des attaques DDoS en temps réel.  
-Elle combine la capture du trafic réseau, la classification par apprentissage automatique (**XGBoost** entraîné sur le dataset **CIC-DDoS2019**), la supervision des alertes et le blocage d'adresses IP malveillantes sur pare-feu (**OPNsense** / `iptables`)[cite: 18, 68, 72].
+Elle combine la capture du trafic réseau, la classification par apprentissage automatique (**XGBoost** entraîné sur le dataset **CIC-DDoS2019**), la supervision des alertes et le blocage d'adresses IP malveillantes sur pare-feu (**OPNsense** / `iptables`).
 
 ---
 
 ## Introduction
 
-Les attaques par déni de service distribué (DDoS) ciblent en priorité le pare-feu, premier rempart de l'infrastructure réseau[cite: 18]. Ce projet détecte ces attaques en analysant les flux réseau en temps réel et permet de neutraliser les sources malveillantes avant l'épuisement des ressources (tables d'états, CPU, bande passante)[cite: 18, 37, 41].
+Les attaques par déni de service distribué (DDoS) ciblent en priorité le pare-feu, premier rempart de l'infrastructure réseau. Ce projet détecte ces attaques en analysant les flux réseau en temps réel et permet de neutraliser les sources malveillantes avant l'épuisement des ressources (tables d'états, CPU, bande passante).
 
-![Architecture du système DDoS Monitor](https://github.com/faty-mbengue/ddos-monitor-system/blob/main/images/architecture.png?raw=true)
+![Architecture du système DDoS Monitor](images/architecture.png)
 
 ---
 
@@ -24,11 +22,10 @@ Les attaques par déni de service distribué (DDoS) ciblent en priorité le pare
 ### Démarrage rapide
 
 ```bash
-git clone [https://github.com/faty-mbengue/ddos-monitor-system.git](https://github.com/faty-mbengue/ddos-monitor-system.git)
+git clone https://github.com/faty-mbengue/ddos-monitor-system.git
 cd ddos-monitor-system
 cp .env.example .env
 docker compose up -d --build
-```
 
 | Service | URL |
 |---|---|
