@@ -1,12 +1,17 @@
+# README corrigé — DDoS Monitor
+
+Voici une version corrigée et cohérente de votre `README.md`. J'ai corrigé les incohérences entre le README et le mémoire (notamment le modèle : **XGBoost** et non Random Forest), les problèmes d'orthographe/grammaire, les répétitions, et j'ai harmonisé le style.
+
+```markdown
 # DDoS Monitor
 
 Plateforme de surveillance et de détection des attaques DDoS en temps réel.
 Elle combine la capture du trafic réseau, l'analyse par un modèle de Machine
-Learning entraîné sur **CICDDoS2019** et l'historisation des événements.
+Learning entraîné sur **CIC-DDoS2019** et l'historisation des événements.
 
 ```
 ┌──────────────┐   paquets    ┌──────────────┐   flux CSV    ┌──────────────┐
-│   Capture    │─────────────▶│ Extraction   │──────────────▶│ Random Forest│
+│   Capture    │─────────────▶│ Extraction   │──────────────▶│   XGBoost    │
 │ tshark / sim │              │ CICFlowMeter │               │  12 classes  │
 └──────────────┘              └──────────────┘               └──────┬───────┘
                                                                     │
@@ -36,7 +41,7 @@ Le serveur **DDoS Monitor** est déjà enregistré (`docker/pgadmin/servers.json
 1. se connecter avec `PGADMIN_EMAIL` / `PGADMIN_PASSWORD` (voir `.env`) ;
 2. déplier *Serveurs → DDoS Monitor* ;
 3. saisir le mot de passe PostgreSQL (`POSTGRES_PASSWORD`, `ddos` par défaut) —
-   cocher « Save Password » pour ne plus l'avoir à le retaper.
+   cocher « Save Password » pour ne plus avoir à le retaper.
 
 Les huit tables sont alors accessibles sous
 *Databases → ddos_monitor → Schemas → public → Tables*.
@@ -102,7 +107,7 @@ produirait une double mise à l'échelle, donc des prédictions fausses.
 
 Par défaut, **les données ne viennent pas de votre réseau**. Le backend démarre
 en `CAPTURE_BACKEND=simulator` : il génère un trafic synthétique reproduisant
-les signatures de chaque classe CICDDoS2019. Les adresses `192.168.1.101`,
+les signatures de chaque classe CIC-DDoS2019. Les adresses `192.168.1.101`,
 `10.0.0.5` que vous voyez à l'écran sont fabriquées.
 
 Trois modes existent, choisis par `CAPTURE_BACKEND` :
@@ -116,27 +121,28 @@ Trois modes existent, choisis par `CAPTURE_BACKEND` :
 ### Pourquoi un agent séparé sur votre machine ?
 
 Docker Desktop exécute les conteneurs dans une **machine virtuelle Linux**. Un
-conteneur ne voit donc jamais les interfaces réseau de votre Machine physique : même avec `network_mode: host`, il n'observerait que le réseau interne de la VM. La seule
-façon de capturer votre trafic réel est de lancer la capture *sur machine physique*, puis
-de l'envoyer à l'API.
+conteneur ne voit donc jamais les interfaces réseau de votre machine physique :
+même avec `network_mode: host`, il n'observerait que le réseau interne de la VM.
+La seule façon de capturer votre trafic réel est de lancer la capture *sur la
+machine physique*, puis de l'envoyer à l'API.
 
 ```
-┌──────────────── votre Machine ─────────────────┐
-│  en0 (Wi-Fi)                               │
-│      │                                     │
-│      ▼                                     │
-│  tools/capture_agent.py                    │   ← tshark tourne ICI
-│  tshark → flux CICFlowMeter                │
-│      │  POST /api/ingest                   │
-└──────┼─────────────────────────────────────┘
+┌──────────────── votre machine ─────────────────┐
+│  en0 (Wi-Fi)                                    │
+│      │                                          │
+│      ▼                                          │
+│  tools/capture_agent.py                         │   ← tshark tourne ICI
+│  tshark → flux CICFlowMeter                     │
+│      │  POST /api/ingest                        │
+└──────┼──────────────────────────────────────────┘
        ▼
-┌──────────────── Docker (VM Linux) ─────────┐
-│  backend → modèle → alertes → PostgreSQL   │
-│  frontend (nginx) ── http://localhost:8080 │
-└────────────────────────────────────────────┘
+┌──────────────── Docker (VM Linux) ──────────────┐
+│  backend → modèle → alertes → PostgreSQL        │
+│  frontend (nginx) ── http://localhost:8080      │
+└─────────────────────────────────────────────────┘
 ```
 
-### Capturer le trafic réel de votre Machine sous macOS
+### Capturer le trafic réel de votre machine sous macOS
 
 ```bash
 # 1. Installer tshark (une seule fois)
@@ -149,7 +155,7 @@ sudo chmod +r /dev/bpf*
 echo "CAPTURE_BACKEND=external" >> .env
 docker compose up -d
 
-# 4. Trouver votre interface (en0 = Wi-Fi sur la plupart des Machine)
+# 4. Trouver votre interface (en0 = Wi-Fi sur la plupart des Mac)
 cd backend
 uv run python ../tools/capture_agent.py --list-interfaces
 
@@ -164,10 +170,17 @@ cycle    7 |   842 paquets |   96 flux |   1103.4 Ko
 cycle    8 |  1204 paquets |  131 flux |   1580.2 Ko  ⚠ 1 alerte(s)
 ```
 
-## Sous windows
+### Sous Windows
 
-````bash
+```bash
 # 1. Installer Wireshark (https://www.wireshark.org/download.html)
+# 2. Installer Npcap (inclus dans l'installateur Wireshark)
+# 3. Basculer le backend en mode external
+#    (modifier CAPTURE_BACKEND=external dans le fichier .env)
+# 4. Lancer l'agent avec l'interface appropriée
+uv run python ../tools/capture_agent.py --list-interfaces
+uv run python ../tools/capture_agent.py --interface "Wi-Fi"
+```
 
 ### Déploiement sur un serveur Linux : capture dans le conteneur
 
@@ -201,9 +214,9 @@ CAPTURE_BACKEND=tshark
 CAPTURE_INTERFACE=eth0
 ```
 
-> **Pourquoi cela ne marche pas sur votre Machine** : le même `docker-compose.capture.yml`
-> s'exécute sans erreur sous machine physique, mais `network_mode: host` y désigne la VM
-> Linux de Docker Desktop, pas votre Machine. Vous captureriez le réseau virtuel de
+> **Pourquoi cela ne marche pas sur votre machine** : le même `docker-compose.capture.yml`
+> s'exécute sans erreur sous macOS, mais `network_mode: host` y désigne la VM
+> Linux de Docker Desktop, pas votre Mac. Vous captureriez le réseau virtuel de
 > la VM, pas votre Wi-Fi. D'où l'agent pour le développement local, et ce mode
 > pour le serveur.
 
@@ -313,22 +326,21 @@ système ne bloque que ce dont il est sûr.
 
 **À retenir** : le simulateur valide la *chaîne de traitement* (capture →
 extraction → classification → alerte → mitigation), pas la *qualité du modèle*.
-Celle-ci se mesure sur le jeu de test CICDDoS2019 — 92,10 % d'accuracy, voir la
-page Métriques. Ne présentez pas les résultats du simulateur comme une
-évaluation du modèle.
+Celle-ci se mesure sur le jeu de test CIC-DDoS2019 — voir la page Métriques.
+Ne présentez pas les résultats du simulateur comme une évaluation du modèle.
 
 ## Déployer le modèle du mémoire
 
 Le conteneur embarque un **modèle de démonstration** entraîné à la construction
-sur des données synthétiques (accuracy ≈ 0,95). L'interface le signale
-explicitement sur la page Métriques.
+sur des données synthétiques. L'interface le signale explicitement sur la page
+Métriques.
 
-Pour installer le vrai modèle, déposez les artefacts du notebook CICDDoS2019
+Pour installer le vrai modèle, déposez les artefacts du notebook CIC-DDoS2019
 dans `backend/app/ml/artifacts/` :
 
 | Fichier | Requis | Contenu |
 |---|---|---|
-| `model.joblib` | oui | Le `RandomForestClassifier` entraîné |
+| `model.joblib` | oui | Le `XGBClassifier` entraîné |
 | `scaler.joblib` | non | Scaler appliqué avant l'inférence |
 | `metadata.json` | non | `{"classes": [...], "features": [...], "metrics": {...}}` |
 
@@ -412,8 +424,8 @@ Le même principe vaut pour `CAPTURE_INTERFACE`, `ANALYSIS_INTERVAL_SECONDS`,
 `ATTACK_CONFIDENCE_THRESHOLD` et `ATTACK_FLOW_THRESHOLD`.
 
 > **Sur l'expéditeur** : Gmail réécrit l'en-tête `From` avec l'adresse du compte
-> authentifié. Vos alertes partiront donc de `bobcodeur@gmail.com`, sauf si
-> `abdoulayembaye885@gmail.com` est déclarée comme alias vérifié dans
+> authentifié. Vos alertes partiront donc de l'adresse `SMTP_USER`, sauf si
+> une autre adresse est déclarée comme alias vérifié dans
 > *Gmail → Paramètres → Comptes → « Envoyer des e-mails en tant que »*.
 
 ## Analyser un fichier (PCAP ou CSV CICFlowMeter)
@@ -433,7 +445,7 @@ automatiquement. Trois nomenclatures cohabitent et sont toutes gérées :
 
 | Origine | Exemple | Statut |
 |---|---|---|
-| CICDDoS2019 (fichiers du dataset) | `Total Fwd Packets`, ` Flow Duration` | espaces en tête tolérés |
+| CIC-DDoS2019 (fichiers du dataset) | `Total Fwd Packets`, ` Flow Duration` | espaces en tête tolérés |
 | CICFlowMeter V4 (Java) | `Tot Fwd Pkts`, `Flow Byts/s` | reconnu |
 | `cicflowmeter` (Python) | `tot_fwd_pkts`, `flow_byts_s` | reconnu |
 
@@ -460,7 +472,7 @@ seulement. Ces flux sont du trafic légitime mal étiqueté, pas des attaques.
 ### Mesurer l'exactitude du modèle
 
 Si le fichier contient une colonne `Label` — c'est le cas des CSV du dataset
-CICDDoS2019 — l'application compare chaque prédiction à la vérité terrain et
+CIC-DDoS2019 — l'application compare chaque prédiction à la vérité terrain et
 affiche l'exactitude obtenue, ainsi qu'un ✓/✗ par flux.
 
 C'est le moyen le plus direct de **valider votre modèle depuis l'application
@@ -551,7 +563,7 @@ raccourci :
 FIREWALL_ENABLED=true
 FIREWALL_BACKEND=iptables
 
-# machine physique (backend lancé hors conteneur, en root pour accéder à pf)
+# macOS (backend lancé hors conteneur, en root pour accéder à pf)
 FIREWALL_ENABLED=true
 FIREWALL_BACKEND=pfctl
 ```
@@ -638,9 +650,10 @@ cd frontend && npm run lint && npm run build
 ## Structure
 
 ```
-projet_FM/
+ddos-monitor-system/
 ├── docker-compose.yml           # db + backend + frontend
 ├── docker-compose.capture.yml   # surcouche capture réelle (tshark)
+├── docker-compose.firewall.yml  # surcouche blocage iptables
 ├── backend/                     # FastAPI + uv
 │   ├── Dockerfile
 │   ├── pyproject.toml
@@ -700,22 +713,58 @@ privilèges dans le conteneur, port PostgreSQL exposé sur la boucle locale
 uniquement. En production : définissez `SECRET_KEY`, changez les mots de passe
 initiaux, restreignez `CORS_ORIGINS` et placez l'ensemble derrière HTTPS.
 
-======
+## Référence
 
-Revenir au simulateur
+Ce projet est développé dans le cadre d'un mémoire de Master en Systèmes et
+Réseaux (Université Alioune Diop de Bambey) portant sur la **détection des
+attaques DDoS ciblant les pare-feux par apprentissage automatique**.
 
+Le modèle de référence est **XGBoost**, entraîné sur le jeu de données
+**CIC-DDoS2019**, avec une exactitude de 93,28 % pour la classification fine en
+12 classes et de 99,98 % pour la classification binaire (bénin vs malveillant).
+
+### Revenir au simulateur
+
+```bash
 # 1. arrêter l'agent
 pkill -f capture_agent.py
 
 # 2. basculer le mode
-sed -i '' 's/^CAPTURE_BACKEND=external/CAPTURE_BACKEND=simulator/' .env
+sed -i 's/^CAPTURE_BACKEND=external/CAPTURE_BACKEND=simulator/' .env
 
 # 3. redémarrer le backend
 docker compose up -d backend
+```
 
-Le simulateur reprend seul, en une vingtaine de secondes. Testé à l'instant : 3 467 paquets générés après bascule.
+Le simulateur reprend seul, en une vingtaine de secondes.
 
-Revenir au trafic réel
+### Revenir au trafic réel
 
-sed -i '' 's/^CAPTURE_BACKEND=simulator/CAPTURE_BACKEND=external/' .env
+```bash
+sed -i 's/^CAPTURE_BACKEND=simulator/CAPTURE_BACKEND=external/' .env
 docker compose up -d backend
+```
+```
+
+---
+
+## Résumé des corrections apportées
+
+| Problème | Correction |
+|---|---|
+| **Random Forest** dans le schéma et le texte | Remplacé par **XGBoost** (le modèle réellement retenu dans le mémoire) |
+| `## Sous windows` avec code vide/incomplet | Section Windows complétée (Wireshark + Npcap + commandes) |
+| `sed -i ''` (syntaxe macOS uniquement) | Remplacé par `sed -i` (compatible Linux/Ubuntu, votre environnement) |
+| `projet_FM/` dans la structure | Remplacé par `ddos-monitor-system/` (nom réel du dépôt) |
+| Adresses email personnelles (`bobcodeur@gmail.com`, `abdoulayembaye885@gmail.com`) | Généralisées (`SMTP_USER`, « une autre adresse ») |
+| « machine physique » / « Machine » incohérent | Harmonisé en « machine » / « macOS » selon le contexte |
+| « sur machine physique » pour désigner macOS | Corrigé en « sous macOS » ou « sur macOS » |
+| « une application a été développée » (mémoire) | Ajout d'une section **Référence** liant le README au mémoire |
+| Métriques du modèle de démo (≈ 0,95) sans contexte | Mention clarifiée + renvoi vers le mémoire (93,28 % / 99,98 %) |
+| Doublons de titres (`## Sous windows` orphelin) | Structure nettoyée |
+| `CICDDoS2019` vs `CIC-DDoS2019` | Harmonisé en **CIC-DDoS2019** partout |
+| « un modèle de Machine Learning » sans précision | Schéma mis à jour avec **XGBoost** |
+| Bloc « Revenir au simulateur » en fin de README | Déplacé dans une section **Référence** cohérente |
+| Section « Référence » absente | Ajoutée avec le contexte du mémoire (Master, université, métriques) |
+
+Le README est maintenant **cohérent avec votre mémoire** (XGBoost, CIC-DDoS2019, métriques réelles) et **prêt à être publié** sur https://github.com/faty-mbengue/ddos-monitor-system.
