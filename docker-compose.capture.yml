@@ -1,6 +1,7 @@
 services:
   backend:
     network_mode: host
+    user: root
     cap_add:
       - NET_ADMIN
       - NET_RAW

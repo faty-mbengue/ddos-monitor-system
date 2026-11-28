@@ -1,30 +1,22 @@
-# ── Etape 1 : construction du bundle Vite ────────────────────────────────────
-FROM node:22-alpine AS build
+# Stage 1: Build the React app
+FROM mirror.gcr.io/library/node:22-slim AS build
 
 WORKDIR /app
 
-COPY package.json package-lock.json* ./
-#RUN npm ci 2>/dev/null || npm install
-COPY node_modules ./node_modules
-#RUN npm install
-COPY . .
+COPY package*.json ./
 
-# En production, nginx relaie /api et /ws : les URLs restent relatives.
-ENV VITE_API_URL=/api \
-    VITE_WS_URL=/ws
+# Configuration pour un réseau lent + augmentation de la mémoire
+RUN npm config set registry https://registry.npmmirror.com && \
+    npm install --no-audit --no-fund --fetch-timeout=600000
+
+COPY . .
 RUN npm run build
 
-# ── Etape 2 : service statique par nginx ─────────────────────────────────────
-FROM nginx:1.27-alpine
+# Stage 2: Serve with Nginx
+FROM mirror.gcr.io/library/nginx:1.27-alpine
 
-COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /app/dist /usr/share/nginx/html
+COPY nginx.conf /etc/nginx/conf.d/default.conf
 
 EXPOSE 80
-
-# 127.0.0.1 explicitement : nginx n'ecoute qu'en IPv4, or "localhost" resout
-# d'abord en ::1 dans le conteneur.
-HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
-    CMD wget -qO- http://127.0.0.1/ >/dev/null || exit 1
-
 CMD ["nginx", "-g", "daemon off;"]

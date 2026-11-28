@@ -18,16 +18,19 @@ export function CharacterizeModal({ ticket, onClose, onSuccess, onCharacterize }
   const [error, setError] = useState<string | null>(null);
   const [attackType, setAttackType] = useState(ticket.attack_type ?? 'Syn');
 
+  // Extraction de l'IP depuis le titre (ex: "Attaque Syn - 192.168.50.131")
+  const ipFromTitle = ticket.title.match(/(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})/)?.[1] || '';
+
   const [form, setForm] = useState<IOCCreate>({
-    source_ip: '',
+    source_ip: (ticket as any).source_ip || ipFromTitle || '',
     source_reputation: 'unknown',
-    destination_ip: '',
-    destination_port: 0,
+    destination_ip: (ticket as any).destination_ip || '192.168.20.135',
+    destination_port: (ticket as any).destination_port || 8080,
     attack_type: ticket.attack_type ?? 'Syn',
     protocol: 'TCP',
-    flows_count: 0,
+    flows_count: (ticket as any).flows_count || (ticket as any).attack?.flows_count || 0,
     severity: (ticket.severity?.toUpperCase() as IOCCreate['severity']) ?? 'MEDIUM',
-    confidence: 0,
+    confidence: (ticket as any).confidence || (ticket as any).avg_confidence || (ticket as any).attack?.avg_confidence || 0,
     verdict: 'suspicious',
     investigation_notes: '',
   });
@@ -104,7 +107,7 @@ export function CharacterizeModal({ ticket, onClose, onSuccess, onCharacterize }
                 <span className="text-muted-foreground">IP source</span>
                 <input
                   className="w-full border rounded px-2 py-1 bg-background"
-                  placeholder="192.168.20.1"
+                  placeholder="IP de l'attaquant"
                   value={form.source_ip}
                   onChange={(e) => setForm({ ...form, source_ip: e.target.value })}
                 />
@@ -173,26 +176,9 @@ export function CharacterizeModal({ ticket, onClose, onSuccess, onCharacterize }
                 </select>
               </label>
 
-              <label className="text-sm space-y-1">
-                <span className="text-muted-foreground">Nombre de flux</span>
-                <input
-                  type="number"
-                  className="w-full border rounded px-2 py-1 bg-background"
-                  value={form.flows_count || ''}
-                  onChange={(e) => setForm({ ...form, flows_count: Number(e.target.value) })}
-                />
-              </label>
+              
 
-              <label className="text-sm space-y-1">
-                <span className="text-muted-foreground">Confiance (%)</span>
-                <input
-                  type="number"
-                  step="0.1"
-                  className="w-full border rounded px-2 py-1 bg-background"
-                  value={form.confidence || ''}
-                  onChange={(e) => setForm({ ...form, confidence: Number(e.target.value) })}
-                />
-              </label>
+              
             </div>
 
             <label className="text-sm space-y-1 block">

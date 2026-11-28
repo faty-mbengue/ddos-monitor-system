@@ -54,35 +54,28 @@ export default function IncidentsPage() {
     refresh();
   };
 
-  const handleBlockIp = async (ticket: Ticket) => {
-    if (!window.confirm(`Bloquer l'IP source du ticket #${ticket.id} ?`)) return;
+// ... (en haut, laissez les imports) ...
+        const handleBlockIp = async (ticket: Ticket) => {
+    if (!window.confirm(`Voulez-vous vraiment bloquer l'IP source du ticket #${ticket.id} ?`)) return;
+    
     try {
+      // On utilise le service qui pointe vers la bonne route
       const data = await ticketsService.blockIp(ticket.id);
+      
       if (data.blocked) {
-        alert(`✅ IP ${data.ip} bloquée avec succès`);
-        // Recharger la liste
-        const refreshed = await ticketsService.list();
-        setTickets(refreshed);
+        alert(`✅ IP ${data.ip} bloquée avec succès sur OPNsense`);
+        await refresh(); 
       } else {
-        alert(`❌ ${data.detail || 'Erreur blocage'}`);
+        alert(`❌ ${data.detail || 'Erreur lors du blocage'}`);
       }
     } catch (err: any) {
       alert(`❌ Erreur : ${err.message || err}`);
     }
   };
 
-  const handleClose = async (ticket: Ticket) => {
-    if (!window.confirm(`Clôturer définitivement le ticket #${ticket.id} ?\n\n⚠️ L'IP source doit être bloquée au préalable.`)) return;
-    try {
-      await ticketsService.close(ticket.id);
-      alert(`✅ Ticket #${ticket.id} clôturé`);
-      const refreshed = await ticketsService.list();
-      setTickets(refreshed);
-    } catch (err: any) {
-      alert(`❌ ${err.message || err}`);
-    }
-  };
 
+
+// ... (laissez le reste du fichier identique) ...
   // Filtrage selon le role
   const visibleTickets = tickets.filter((t) => {
     if (user?.role === 'analyst_1') return t.status === 'new' || t.status === 'triage';
@@ -144,7 +137,6 @@ export default function IncidentsPage() {
               onCharacterizeClick={setModalTicket}
               onResolve={handleResolve}
               onBlockIp={handleBlockIp}
-              onClose={handleClose}
             />
           ))}
         </div>

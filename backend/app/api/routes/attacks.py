@@ -9,6 +9,7 @@ from sqlalchemy import func, or_, select
 from app.api.deps import AnalystUser, CurrentUser, DbSession
 from app.models import Attack
 from app.schemas.monitoring import AttackRead
+from app.services.opnsense_service import bloquer_ip_opnsense
 
 router = APIRouter(prefix="/attacks", tags=["Historique des alertes"])
 
@@ -132,17 +133,52 @@ def get_attack(db: DbSession, _: CurrentUser, attack_id: int) -> Attack:
     return attack
 
 
-@router.patch("/{attack_id}/mitigate", response_model=AttackRead, summary="Marquer comme mitigee")
+@router.patch("/{attack_id}/mitigate", response_model=AttackRead, summary="Bloquer l'IP et clôturer")
 def mitigate(db: DbSession, _: AnalystUser, attack_id: int) -> Attack:
-    """Marque une alerte comme traitee (statut MITIGATED)."""
+    """Bloque l'IP sur OPNsense et passe le statut en CLOSED."""
     attack = db.get(Attack, attack_id)
     if attack is None:
         raise HTTPException(status_code=404, detail="Alerte introuvable")
-    attack.status = "MITIGATED"
+    
+    if attack.source_ip:
+        print(f"[*] Mitigation : demande de blocage pour l'IP {attack.source_ip}")
+        succes_blocage = bloquer_ip_opnsense(attack.source_ip)
+        
+        if not succes_blocage:
+            db.rollback()
+            raise HTTPException(status_code=500, detail="Erreur lors de la communication avec le pare-feu OPNsense.")
+    else:
+        raise HTTPException(status_code=400, detail="Aucune adresse IP source à bloquer.")
+
+    # On passe le statut à CLOSED pour que le cadenas apparaisse
+    attack.status = "CLOSED" 
     db.commit()
     db.refresh(attack)
     return attack
+# ... (laissez le code existant en haut) ...
 
+@router.patch("/mitigate-by-ip/{ip_address}", summary="Bloquer une IP et clôturer les alertes associées")
+def mitigate_by_ip(db: DbSession, _: AnalystUser, ip_address: str):
+    """
+    Bloque l'IP sur OPNsense et passe tous les tickets de cette IP en CLOSED.
+    """
+    print(f"[*] Demande de blocage pour l'IP : {ip_address}")
+    
+    # 1. On demande à OPNsense de bloquer l'IP
+    succes_blocage = bloquer_ip_opnsense(ip_address)
+    
+    if not succes_blocage:
+        raise HTTPException(status_code=500, detail="Erreur lors de la communication avec le pare-feu OPNsense.")
+
+    # 2. On met à jour les alertes dans la base de données
+    from sqlalchemy import update
+    db.execute(update(Attack).where(Attack.source_ip == ip_address).values(status="CLOSED"))
+    db.commit()
+    
+    print(f"[+] IP {ip_address} bloquée et tickets associés clôturés.")
+    return {"status": "success", "message": f"IP {ip_address} bloquée."}
+
+# ... (laissez la route export/csv en dessous) ...
 
 @router.get("/export/csv", summary="Exporter l'historique en CSV")
 def export_attacks(

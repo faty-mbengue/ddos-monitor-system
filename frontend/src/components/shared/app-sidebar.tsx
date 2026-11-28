@@ -37,10 +37,10 @@ export interface NavItem {
 export const NAV_ITEMS: NavItem[] = [
   // ── Tous les roles (admin, N1, N2, N3, viewer) ─────────────────────────
   { to: '/dashboard', label: 'Tableau de bord', icon: Gauge, hint: 'Indicateurs cles',
-    roles: ['admin', 'analyst_1', 'analyst_2', 'analyst_3', 'viewer'] },
+    roles: ['admin'] },
 
   { to: '/metrics', label: 'Performance IA', icon: BarChart2, hint: 'Performances du modele',
-    roles: ['admin', 'analyst_1', 'analyst_2', 'analyst_3', 'viewer'] },
+    roles: ['admin'] },
 
   // ── ADMIN uniquement ───────────────────────────────────────────────────
   { to: '/admin', label: 'Administration', icon: Users, hint: 'Gestion du systeme',
@@ -62,11 +62,10 @@ export const NAV_ITEMS: NavItem[] = [
     roles: ['analyst_1'] },
 
   // Investigations detaillees : N3 uniquement
-  { to: '/investigations', label: 'Investigations', icon: Search, hint: 'Analyse approfondie',
-    roles: ['analyst_3'] },
+  
 
   // Threat Hunting : N3 uniquement
-  { to: '/hunting', label: 'Threat Hunting', icon: Target, hint: 'Recherche proactive',
+  { to: '/hunting', label: 'Historique des attaques', icon: Target, hint: 'Journal des attaques',
     roles: ['analyst_3'] },
 ];
 

@@ -65,6 +65,7 @@ class AnalysisPipeline:
         self._cycles = 0
         self._last_cycle_at: datetime | None = None
         self._last_error: str | None = None
+        self._pending_closed_ids: list[int] = []
 
     # ── Cycle de vie ──────────────────────────────────────────────────────────
     async def start(self) -> None:
@@ -265,10 +266,11 @@ class AnalysisPipeline:
             db.commit()
 
             # Fermer les attaques trop anciennes (plus de 2 min sans nouveau flux)
-            closed = self._close_old_attacks(db, older_than_minutes=2)
-            if closed:
+            closed_ids = self._close_old_attacks(db, older_than_minutes=2)
+            if closed_ids:
                 db.commit()
-                logger.info("%d attaque(s) fermee(s) (inactive)", closed)
+                logger.info("%d attaque(s) fermee(s) (inactive)", len(closed_ids))
+                self._pending_closed_ids = closed_ids
 
 
             # Creation automatique d'un ticket pour chaque NOUVELLE attaque
@@ -471,7 +473,7 @@ class AnalysisPipeline:
         db.flush()
         return created, nouvelles
 
-    def _close_old_attacks(self, db: Session, older_than_minutes: int = 10) -> int:
+    def _close_old_attacks(self, db: Session, older_than_minutes: int = 10) -> list[int]:
         """Marque comme INACTIVE les attaques ACTIVE sans nouveaux flux depuis N minutes."""
         cutoff = datetime.now(UTC) - timedelta(minutes=older_than_minutes)
         
@@ -481,26 +483,14 @@ class AnalysisPipeline:
             Attack.timestamp < cutoff
         ).all()
         
-        count = 0
+        closed_ids = []
         for attack in to_close:
             attack.status = "INACTIVE"
-            attack_id = attack.id
-            count += 1
-            
-            # Envoyer l'evenement WebSocket
-            try:
-                asyncio.create_task(
-                    broadcaster.publish(
-                        CHANNEL_ALERTS,
-                        {"type": "attack_closed", "data": {"id": attack_id}}
-                    )
-                )
-            except Exception:
-                pass
+            closed_ids.append(attack.id)
         
-        if count:
+        if closed_ids:
             db.commit()
-        return count
+        return closed_ids
 
 
     def _auto_block(self, db: Session, ip_address: str, attack_type: str) -> None:
@@ -579,6 +569,15 @@ class AnalysisPipeline:
         for payload, model in zip(alerts, alert_models, strict=False):
             await broadcaster.publish(CHANNEL_ALERTS, {"type": "attack", "data": payload})
             await send_attack_alert(model)
+
+        # Envoyer les evenements de fermeture d'attaque
+        closed_ids = getattr(self, "_pending_closed_ids", [])
+        self._pending_closed_ids = []
+        for attack_id in closed_ids:
+            await broadcaster.publish(
+                CHANNEL_ALERTS,
+                {"type": "attack_closed", "data": {"id": attack_id}}
+            )
 
     # ── Utilitaire : marquer les anciennes attaques comme mitigees ─────────────
     @staticmethod

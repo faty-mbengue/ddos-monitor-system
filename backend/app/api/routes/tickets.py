@@ -1,5 +1,5 @@
-"""Routes API pour la gestion des tickets d'incidents."""
-
+from app.services.opnsense_service import bloquer_ip_opnsense
+from app.api.deps import AnalystUser, DbSession
 from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -13,10 +13,12 @@ from app.core.security import (
     require_analyst_3,
     require_any_analyst,
 )
+#from app.services.opnsense_service import bloquer_ip_opnsense
 from app.models.incident_ticket import IncidentTicket, TicketStatus
 from app.models.user import User
 from app.schemas.ticket import TicketCreate, TicketRead
 from app.services.ticket_service import notify_ticket_event
+from app.services.broadcast import CHANNEL_ALERTS, broadcaster
 
 router = APIRouter(prefix="/tickets", tags=["tickets"])
 
@@ -124,53 +126,81 @@ async def characterize_ticket(
     await notify_ticket_event("ticket_characterized", ticket)
     return ticket
 
-
-@router.post("/{ticket_id}/block-ip", response_model=dict)
-async def block_ticket_source_ip(
+# L'import en haut du fichier :
+#from app.services.opnsense_service import bloquer_ip_opnsense
+@router.post("/{ticket_id}/block-ip", summary="Bloquer l'IP du ticket sur OPNsense")
+async def block_ticket_ip(                          # ← async maintenant
     ticket_id: int,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_analyst_3),
 ):
-    """Bloque l'IP source de l'attaque via iptables (Analyste N3)."""
-    from app.services.firewall import firewall
     from app.models.attack import Attack
 
     ticket = db.query(IncidentTicket).filter(IncidentTicket.id == ticket_id).first()
     if not ticket:
         raise HTTPException(status_code=404, detail="Ticket introuvable")
 
-    if not ticket.attack_id:
-        raise HTTPException(status_code=400, detail="Aucune attaque associee")
+    attack = None
+    source_ip = None
+    if ticket.attack_id:
+        attack = db.query(Attack).filter(Attack.id == ticket.attack_id).first()
+        if attack:
+            source_ip = attack.source_ip
 
-    attack = db.query(Attack).filter(Attack.id == ticket.attack_id).first()
-    if not attack:
-        raise HTTPException(status_code=400, detail="Attaque introuvable")
+    if not source_ip:
+        raise HTTPException(status_code=400, detail="Aucune IP source associée à ce ticket")
 
-    source_ip = attack.source_ip
-    fw_result = firewall.block(source_ip)
-    result_dict = {
-        "success": bool(getattr(fw_result, "applied", False)),
-        "backend": getattr(fw_result, "backend", "unknown"),
-        "detail": getattr(fw_result, "detail", ""),
-    }
-    if not result_dict["success"]:
-        raise HTTPException(
-            status_code=500,
-            detail=f"Echec du blocage de {source_ip} : {result_dict['detail']}",
+    succes = bloquer_ip_opnsense(source_ip)
+    if not succes:
+        raise HTTPException(status_code=500, detail="Erreur de communication avec OPNsense")
+
+    now = datetime.now(UTC)
+
+    # Fermer toutes les attaques de cette IP
+    attacks_ip = db.query(Attack).filter(Attack.source_ip == source_ip).all()
+    attack_ids = []
+    for a in attacks_ip:
+        a.status = "CLOSED"
+        attack_ids.append(a.id)
+
+    # Fermer tous les tickets ouverts de cette IP
+    open_statuses = [
+        TicketStatus.NEW, TicketStatus.TRIAGE,
+        TicketStatus.INVESTIGATING, TicketStatus.RESOLVED,
+    ]
+    siblings = (
+        db.query(IncidentTicket)
+        .filter(
+            IncidentTicket.attack_id.in_(attack_ids),
+            IncidentTicket.status.in_(open_statuses),
+        )
+        .all()
+    )
+    for t in siblings:
+        t.status = TicketStatus.CLOSED
+        t.resolved_at = now
+        t.updated_at = now
+        t.investigation_notes = (t.investigation_notes or "") + (
+            f"\n[{now.isoformat()}] IP {source_ip} bloquée sur OPNsense par {current_user.username}."
         )
 
-    note = f"\n[{datetime.now(UTC).isoformat()}] IP {source_ip} bloquee par {current_user.username}"
-    ticket.investigation_notes = (ticket.investigation_notes or "") + note
-    ticket.updated_at = datetime.now(UTC)
     db.commit()
+
+    # 🔔 NOTIFIER LE FRONTEND (ce qui manquait !)
+    for a_id in attack_ids:
+        await broadcaster.publish(
+            CHANNEL_ALERTS,
+            {"type": "attack_closed", "data": {"id": a_id}},
+        )
+    for t in siblings:
+        await notify_ticket_event("ticket_closed", t)
 
     return {
         "blocked": True,
         "ip": source_ip,
-        "result": result_dict,
-        "detail": f"IP {source_ip} bloquee avec succes",
+        "closed_tickets": len(siblings),
+        "closed_attacks": len(attack_ids),
     }
-
 
 @router.patch("/{ticket_id}/close", response_model=TicketRead)
 async def close_ticket(
@@ -246,6 +276,14 @@ async def close_ticket(
     db.refresh(ticket)
 
     await notify_ticket_event("ticket_closed", ticket)
+    
+    # Envoyer le signal de fermeture de l'attaque a l'interface
+    if ticket.attack_id:
+        await broadcaster.publish(
+            CHANNEL_ALERTS,
+            {"type": "attack_closed", "data": {"id": ticket.attack_id}}
+        )
+        
     return ticket
 
 

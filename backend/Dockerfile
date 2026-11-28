@@ -54,8 +54,9 @@ WORKDIR /app
 
 # Couche de dependances mise en cache independamment du code applicatif
 COPY pyproject.toml uv.lock* ./
-RUN uv sync --frozen --no-install-project --no-dev 2>/dev/null \
-    || uv sync --no-install-project --no-dev
+RUN uv sync --frozen --no-install-project --no-dev || uv sync --no-install-project --no-dev
+#RUN uv sync --frozen --no-install-project --no-dev 2>/dev/null \
+#    || uv sync --no-install-project --no-dev
 # Force l'installation de jinja2 et weasyprint (deps du rapport PDF)
 #RUN uv pip install --python /opt/venv/bin/python jinja2 weasyprint
 # Force l'installation de jinja2 et weasyprint (deps du rapport PDF)

@@ -45,7 +45,7 @@ class Settings(BaseSettings):
     # "tshark"    : capture reelle depuis le backend (Linux : NET_ADMIN + network_mode host)
     # "external"  : aucune capture locale, les donnees arrivent par POST /api/ingest
     #               depuis tools/capture_agent.py (seule option sur macOS)
-    CAPTURE_BACKEND: str = "simulator"
+    CAPTURE_BACKEND: str = "tshark"
     CAPTURE_INTERFACE: str = "eth0"
     CAPTURE_FILTER: str = ""
     CAPTURE_ENABLED: bool = True

@@ -48,6 +48,14 @@ function LastVisitedRedirect() {
   return <Navigate to={last && last !== '/' ? last : '/live'} replace />;
 }
 
+
+function AdminRoute({ children }: { children: React.ReactNode }) {
+  const { isAdmin, loading } = useAuth();
+  if (loading) return <div className="flex h-screen items-center justify-center">Chargement...</div>;
+  if (!isAdmin) return <Navigate to="/live" replace />;
+  return <>{children}</>;
+}
+
 function App() {
   return (
     <QueryClientProvider client={queryClient}>
@@ -67,10 +75,10 @@ function App() {
                 }
               >
                 <Route path="/live" element={<LivePage />} />
-                <Route path="/dashboard" element={<DashboardPage />} />
+                <Route path="/dashboard" element={<AdminRoute><DashboardPage /></AdminRoute>} />
                 <Route path="/history" element={<HistoryPage />} />
                 <Route path="/predictions" element={<PredictionsPage />} />
-                <Route path="/metrics" element={<MetricsPage />} />
+                <Route path="/metrics" element={<AdminRoute><MetricsPage /></AdminRoute>} />
                 <Route path="/analyze" element={<AnalyzePage />} />
                 <Route path="/incidents" element={<IncidentsPage />} />
                 <Route path="/reports" element={<ReportsPage />} />

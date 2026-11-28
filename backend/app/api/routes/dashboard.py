@@ -201,7 +201,12 @@ def live_stats(
     ]
     tickets_open = (
         db.scalar(
-            select(func.count(IncidentTicket.id)).where(IncidentTicket.status.in_(open_statuses))
+            select(func.count(IncidentTicket.id))
+            .join(Attack, Attack.id == IncidentTicket.attack_id)
+            .where(
+                IncidentTicket.status.in_(open_statuses),
+                Attack.status == "ACTIVE",
+            )
         )
         or 0
     )

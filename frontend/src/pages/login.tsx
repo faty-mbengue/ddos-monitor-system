@@ -51,7 +51,7 @@ export default function LoginPage() {
             <div>
               <h1 className="text-2xl font-bold">DDoS Monitor</h1>
               <p className="text-sm text-muted-foreground">
-                Surveillance et detection des attaques DDoS en temps reel
+                Surveillance et detection des attaques DDoS
               </p>
             </div>
           </div>
@@ -107,9 +107,7 @@ export default function LoginPage() {
               Se connecter
             </Button>
 
-            <p className="text-[11px] text-muted-foreground text-center pt-1">
-              Authentification JWT · roles administrateur, analyste et lecture seule
-            </p>
+           
           </form>
         </div>
       </div>

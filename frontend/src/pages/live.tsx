@@ -256,7 +256,7 @@ export default function LivePage() {
                   ⚠️ ATTAQUE DE TYPE <span className="underline decoration-yellow-400 decoration-4">{attackType}</span> DETECTEE !
                 </h1>
                 <p className="text-xl md:text-3xl font-extrabold text-red-100 mt-3">
-                  🎯 IP DE L'ATTAQUANT :{' '}
+                   IP DE L'ATTAQUANT :{' '}
                   <span className="bg-black text-yellow-300 px-6 py-2 rounded-lg text-2xl md:text-4xl font-mono border-4 border-yellow-400 shadow-inner shadow-yellow-500/50">
                     {attackerIp}
                                  </span>
@@ -289,7 +289,7 @@ export default function LivePage() {
                       });
                       if (!res.ok) throw new Error(`HTTP ${res.status}`);
                       const data = await res.json();
-                      alert(`✅ Ticket #${data.id} cree et notifie a N2`);
+                      alert(` Ticket #${data.id} cree et notifie a N2`);
                     } catch (err) {
                       alert(`❌ Erreur : ${err}`);
                     }

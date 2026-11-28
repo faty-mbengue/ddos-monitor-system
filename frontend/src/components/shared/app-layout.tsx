@@ -27,7 +27,8 @@ export function AppLayout() {
   const queryClient = useQueryClient();
   const [banner, setBanner] = useState<Attack | null>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
-  const { isAdmin } = useAuth();
+  const { isAdmin, user } = useAuth();
+  const isAnalyst = user?.role?.toLowerCase().includes('analyst');
 
   // Memorise la derniere page visitee (cf. Description systeme, 3.2)
   useEffect(() => {
@@ -83,7 +84,7 @@ export function AppLayout() {
 
         {mobileOpen && (
           <nav className="md:hidden border-b p-2 space-y-0.5 bg-sidebar">
-            {NAV_ITEMS.filter((item) => !item.adminOnly || isAdmin).map((item) => {
+            {NAV_ITEMS.filter((item) => { if (isAnalyst && (item.label === 'Tableau de bord' || item.label === 'Performance IA')) return false; return !item.adminOnly || isAdmin; }).map((item) => {
               const Icon = item.icon;
               return (
                 <NavLink

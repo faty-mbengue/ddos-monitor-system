@@ -32,7 +32,6 @@ interface Props {
   onCharacterizeClick?: (ticket: Ticket) => void;
   onResolve?: (id: number) => void;
   onBlockIp?: (ticket: Ticket) => void;
-  onClose?: (ticket: Ticket) => void;
 }
 
 export function TicketCard({
@@ -42,10 +41,8 @@ export function TicketCard({
   onCharacterizeClick,
   onResolve,
   onBlockIp,
-  onClose,
 }: Props) {
   const isN3 = role === 'analyst_3' || role === 'admin';
-  const canClose = isN3 && (ticket.status === 'investigating' || ticket.status === 'resolved');
 
   return (
     <div className="border rounded-lg p-4 shadow-sm bg-card space-y-2">
@@ -110,53 +107,15 @@ export function TicketCard({
           </button>
         )}
 
-        {/* N2 : Envoyer rapport (download) */}
-        {role === 'analyst_2' && ticket.status === 'investigating' && (
-          <button
-            onClick={async () => {
-              if (!window.confirm(`Télécharger le rapport du ticket #${ticket.id} ?`)) return;
-              try {
-                const token = localStorage.getItem('ddos-monitor-token');
-                const res = await fetch(`/api/tickets/${ticket.id}/download-report`, {
-                  headers: { 'Authorization': `Bearer ${token}` },
-                });
-                if (!res.ok) throw new Error(`HTTP ${res.status}`);
-                const blob = await res.blob();
-                const url = window.URL.createObjectURL(blob);
-                const a = document.createElement('a');
-                a.href = url;
-                a.download = `Rapport_Incident_${ticket.id}.pdf`;
-                document.body.appendChild(a);
-                a.click();
-                a.remove();
-                window.URL.revokeObjectURL(url);
-              } catch (err) {
-                alert(`❌ Erreur : ${err}`);
-              }
-            }}
-            className="px-3 py-1 bg-purple-600 hover:bg-purple-700 text-white rounded text-sm"
-          >
-            📧 Envoyer rapport
-          </button>
-        )}
+        
 
-        {/* N3 : Bloquer IP */}
+        {/* N3 : Bloquer IP (Cette action bloque sur OPNsense ET clôture le ticket) */}
         {isN3 && ticket.status === 'investigating' && onBlockIp && (
           <button
             onClick={() => onBlockIp(ticket)}
             className="px-3 py-1 bg-orange-600 hover:bg-orange-700 text-white rounded text-sm"
           >
             🔒 Bloquer IP
-          </button>
-        )}
-
-        {/* N3 : Clôturer */}
-        {canClose && onClose && (
-          <button
-            onClick={() => onClose(ticket)}
-            className="px-3 py-1 bg-green-700 hover:bg-green-800 text-white rounded text-sm"
-          >
-            ✅ Clôturer
           </button>
         )}
 
