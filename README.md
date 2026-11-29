@@ -1,4 +1,4 @@
-# DDoS Monitor
+# DDoS Détection
 
 Plateforme de surveillance, de détection et de mitigation des attaques DDoS en temps réel.  
 Elle combine la capture du trafic réseau, la classification par apprentissage automatique (**XGBoost** entraîné sur le dataset **CIC-DDoS2019**), la supervision des alertes et le blocage d'adresses IP malveillantes sur pare-feu (**OPNsense** / `iptables`).
